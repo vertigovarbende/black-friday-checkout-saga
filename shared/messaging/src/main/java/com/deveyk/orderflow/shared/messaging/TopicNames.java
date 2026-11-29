@@ -39,4 +39,10 @@ public final class TopicNames {
         return topic + "." + groupId + ".DLT";
     }
 
+    // Debezium'un heartbeat kayıtlarını yazdığı topic: <topic.heartbeat.prefix>.<topic.prefix>. topicPrefix connector
+    // ayarındaki topic.prefix'tir (infra/debezium/<servis>-outbox.json); topic'i servis açar (otomatik oluşturma kapalı).
+    public static String debeziumHeartbeat(final String topicPrefix) {
+        return "__debezium-heartbeat." + topicPrefix;
+    }
+
 }

@@ -20,4 +20,14 @@ public record KafkaTopicProperties(@DefaultValue("3") int partitions,
                 .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, String.valueOf(minInsyncReplicas))
                 .build();
     }
+
+    // Debezium heartbeat topic'i: kimse tüketmez, key sabit (connector'ın adı); tek partition ve compact yeter.
+    public NewTopic newHeartbeatTopic(final String name) {
+        return TopicBuilder.name(name)
+                .partitions(1)
+                .replicas(replicationFactor)
+                .compact()
+                .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, String.valueOf(minInsyncReplicas))
+                .build();
+    }
 }

@@ -14,7 +14,10 @@
   "table.include.list": "public.outbox_event",
   "snapshot.mode": "initial",
   "skipped.operations": "u,d,t",
+  "heartbeat.interval.ms": "60000",
+  "heartbeat.action.query": "INSERT INTO public.debezium_heartbeat (id, beat_at) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET beat_at = excluded.beat_at",
   "transforms": "outbox",
+  "transforms.outbox.predicate": "isOutboxEvent",
   "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
   "transforms.outbox.table.field.event.id": "id",
   "transforms.outbox.table.field.event.key": "aggregate_id",
@@ -22,6 +25,9 @@
   "transforms.outbox.route.by.field": "topic",
   "transforms.outbox.route.topic.replacement": "${routedByValue}",
   "transforms.outbox.table.fields.additional.placement": "event_type:header:eventType,traceparent:header:traceparent",
+  "predicates": "isOutboxEvent",
+  "predicates.isOutboxEvent.type": "org.apache.kafka.connect.transforms.predicates.TopicNameMatches",
+  "predicates.isOutboxEvent.pattern": "order\\.public\\.outbox_event",
   "key.converter": "org.apache.kafka.connect.storage.StringConverter",
   "value.converter": "org.apache.kafka.connect.storage.StringConverter"
 }
