@@ -7,18 +7,22 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+// Topic'i event'i üreten, DLT'yi tüketen servis açar (event-catalog.md §4). product.changed'i product-service açar.
 @Configuration(proxyBeanMethods = false)
 public class KafkaTopicConfiguration {
+
+    // infra/debezium/order-outbox.json'daki topic.prefix
+    static final String DEBEZIUM_TOPIC_PREFIX = "order";
 
     @Bean
     public NewTopic orderCreatedTopic(final KafkaTopicProperties properties) {
         return properties.newTopic(TopicNames.ORDER_CREATED);
     }
 
-    // Geçici: product.changed'in sahibi product-service'tir (Faz 3 adım 3); o gelene kadar topic'i burada açıyoruz.
+    // Connector'ın heartbeat kayıtları (local-development.md §4.3): publication'ı açan servis bunu da açar.
     @Bean
-    public NewTopic productChangedTopic(final KafkaTopicProperties properties) {
-        return properties.newTopic(TopicNames.PRODUCT_CHANGED);
+    public NewTopic debeziumHeartbeatTopic(final KafkaTopicProperties properties) {
+        return properties.newHeartbeatTopic(TopicNames.debeziumHeartbeat(DEBEZIUM_TOPIC_PREFIX));
     }
 
     @Bean

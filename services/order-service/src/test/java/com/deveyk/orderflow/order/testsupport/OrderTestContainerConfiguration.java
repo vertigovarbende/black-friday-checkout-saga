@@ -24,7 +24,7 @@ import java.util.List;
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTracing
-@Import(OrderDatabaseCleaner.class)
+@Import({OrderDatabaseCleaner.class, OrderTestTopicConfiguration.class})
 public abstract class OrderTestContainerConfiguration extends LogTrackerConfiguration {
 
     protected static final PostgreSQLContainer POSTGRES = OrderflowContainers.postgres("order_service");

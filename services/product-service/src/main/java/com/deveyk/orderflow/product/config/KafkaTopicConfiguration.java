@@ -12,6 +12,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class KafkaTopicConfiguration {
 
+    // infra/debezium/product-outbox.json'daki topic.prefix
+    static final String DEBEZIUM_TOPIC_PREFIX = "product";
+
     @Bean
     public NewTopic productChangedTopic(final KafkaTopicProperties properties) {
         return properties.newTopic(TopicNames.PRODUCT_CHANGED);
@@ -30,6 +33,12 @@ public class KafkaTopicConfiguration {
     @Bean
     public NewTopic stockReleasedTopic(final KafkaTopicProperties properties) {
         return properties.newTopic(TopicNames.STOCK_RELEASED);
+    }
+
+    // Connector'ın heartbeat kayıtları (local-development.md §4.3): publication'ı açan servis bunu da açar.
+    @Bean
+    public NewTopic debeziumHeartbeatTopic(final KafkaTopicProperties properties) {
+        return properties.newHeartbeatTopic(TopicNames.debeziumHeartbeat(DEBEZIUM_TOPIC_PREFIX));
     }
 
     @Bean

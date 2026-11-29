@@ -56,6 +56,8 @@ public final class OrderflowContainers {
                 .withEnv("CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR", "1")
                 .withEnv("CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR", "1")
                 .withEnv("CONNECT_STATUS_STORAGE_REPLICATION_FACTOR", "1")
+                // Slot'un LSN'i offset commit'inde onaylanır; varsayılan 60 s testleri (heartbeat) bekletir.
+                .withEnv("OFFSET_FLUSH_INTERVAL_MS", "1000")
                 .withEnv("HEAP_OPTS", "-Xms256m -Xmx512m")
                 .waitingFor(Wait.forHttp("/connectors").forPort(CONNECT_PORT).forStatusCode(200)
                         .withStartupTimeout(Duration.ofMinutes(2)));

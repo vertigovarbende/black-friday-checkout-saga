@@ -14,4 +14,11 @@ class TopicNamesTest {
         assertThat(TopicNames.deadLetter(TopicNames.PRODUCT_CHANGED, "order-service"))
                 .isEqualTo("product.changed.order-service.DLT");
     }
+
+    @Test
+    @DisplayName("Heartbeat topic'i Debezium'un varsayılan adıdır: __debezium-heartbeat.<topic.prefix>")
+    void givenTopicPrefix_whenDebeziumHeartbeat_thenDefaultHeartbeatTopicName() {
+        // When / Then
+        assertThat(TopicNames.debeziumHeartbeat("product")).isEqualTo("__debezium-heartbeat.product");
+    }
 }

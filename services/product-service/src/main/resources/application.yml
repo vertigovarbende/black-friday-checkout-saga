@@ -30,7 +30,7 @@ orderflow:
       pool-name: product-replica
       maximum-pool-size: 10
       read-only: true
-  # product-service'in açtığı topic'ler (product.changed, stock.*, DLT'ler). Compose'da 3 broker;
+  # product-service'in açtığı topic'ler (product.changed, stock.*, Debezium heartbeat, DLT'ler). Compose'da 3 broker;
   # testlerde tek broker olduğu için RF ve min ISR 1.
   kafka:
     topics:
