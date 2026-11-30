@@ -1,0 +1,487 @@
+package com.deveyk.orderflow.orchestrator.domain.checkout.model;
+
+import com.deveyk.orderflow.orchestrator.domain.checkout.exception.CheckoutSagaErrorCode;
+import com.deveyk.orderflow.orchestrator.domain.checkout.exception.InvalidSagaStateException;
+import com.deveyk.orderflow.orchestrator.testsupport.CheckoutSagaScenarios;
+import com.deveyk.orderflow.orchestrator.testsupport.OrchestratorValidTestData;
+import com.deveyk.orderflow.orchestrator.testsupport.builder.CheckoutSagaBuilder;
+import com.deveyk.orderflow.shared.domain.exception.DomainValidationException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+
+import static com.deveyk.orderflow.orchestrator.testsupport.OrchestratorValidTestData.NOW;
+import static com.deveyk.orderflow.orchestrator.testsupport.OrchestratorValidTestData.POLICY;
+import static com.deveyk.orderflow.orchestrator.testsupport.OrchestratorValidTestData.STEP_TIMEOUT;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+// checkout-saga.md §3 (ileri akış ve telafi), §5 (saga tarafının durum koruması) ve §6 (timeout) satır satır.
+class CheckoutSagaTest {
+
+    // Senaryoların son değişikliği en geç NOW + 30 s'de (C3: T3'teki timeout); cevaplar ondan sonra gelir.
+    private static final Instant LATER = NOW.plusSeconds(35);
+    private static final UUID MESSAGE_ID = UUID.fromString("0198a1b2-0000-7000-8000-00000000e401");
+
+    // ---------------------------------------------------------------- başlangıç (T1)
+
+    @Test
+    @DisplayName("order.created saga'yı RUNNING · T2'de kurar; T1 SUCCEEDED, T2 STARTED; süre 30 s, ilk gönderim")
+    void givenOrderCreated_whenStart_thenRunningAtT2() {
+        // When
+        final CheckoutSaga saga = CheckoutSaga.start(OrchestratorValidTestData.Order.ORDER_ID, OrchestratorValidTestData.Customer.CUSTOMER_ID,
+                OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY, MESSAGE_ID, NOW, POLICY);
+
+        // Then
+        assertThat(saga.getId()).isEqualTo(OrchestratorValidTestData.Order.ORDER_ID);
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.RUNNING);
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.T2);
+        assertThat(saga.getCancellationReason()).isEmpty();
+        assertThat(saga.getStepDeadline()).contains(NOW.plus(STEP_TIMEOUT));
+        assertThat(saga.getStepAttempts()).isEqualTo(1);
+        assertThat(saga.getStartedAt()).isEqualTo(NOW);
+        assertThat(saga.getHistory()).containsExactly(
+                new SagaStepRecord(CheckoutSagaStep.T1, SagaStepStatus.SUCCEEDED, MESSAGE_ID, null, NOW),
+                new SagaStepRecord(CheckoutSagaStep.T2, SagaStepStatus.STARTED, null, null, NOW));
+        assertThat(saga.pendingCommand()).as("T2'nin komutu satırlarla, handler'dan gider").isEmpty();
+    }
+
+    @Test
+    @DisplayName("Mesaj kimliği olmadan saga kurulamaz: geçmiş T1'i neyin başlattığını bilmeli")
+    void givenNoMessageId_whenStart_thenMessageIdRequired() {
+        // When / Then
+        assertThatThrownBy(() -> CheckoutSaga.start(OrchestratorValidTestData.Order.ORDER_ID, OrchestratorValidTestData.Customer.CUSTOMER_ID,
+                OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY, null, NOW, POLICY))
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.MESSAGE_ID_REQUIRED));
+    }
+
+    // ---------------------------------------------------------------- §3 ileri akış ve telafi
+
+    static Stream<Arguments> transitions() {
+        return Stream.of(
+                Arguments.of(CheckoutSagaStep.T2, "stock.reserved", reply(s -> s.onStockReserved(MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.RUNNING, CheckoutSagaStep.T3, null),
+                Arguments.of(CheckoutSagaStep.T2, "stock.reserve.failed INSUFFICIENT_STOCK",
+                        reply(s -> s.onStockReserveFailed(StockRejectionReason.INSUFFICIENT_STOCK, MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPENSATING, CheckoutSagaStep.C1, CancellationReason.INSUFFICIENT_STOCK),
+                Arguments.of(CheckoutSagaStep.T2, "stock.reserve.failed PRICE_CHANGED",
+                        reply(s -> s.onStockReserveFailed(StockRejectionReason.PRICE_CHANGED, MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPENSATING, CheckoutSagaStep.C1, CancellationReason.PRICE_CHANGED),
+                Arguments.of(CheckoutSagaStep.T2, "stock.reserve.failed UNKNOWN_PRODUCT",
+                        reply(s -> s.onStockReserveFailed(StockRejectionReason.UNKNOWN_PRODUCT, MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPENSATING, CheckoutSagaStep.C1, CancellationReason.UNKNOWN_PRODUCT),
+                Arguments.of(CheckoutSagaStep.T3, "payment.authorized", reply(s -> s.onPaymentAuthorized(MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.RUNNING, CheckoutSagaStep.T4, null),
+                Arguments.of(CheckoutSagaStep.T3, "payment.authorize.failed INSUFFICIENT_FUNDS",
+                        reply(s -> s.onPaymentAuthorizeFailed(PaymentDeclineReason.INSUFFICIENT_FUNDS, MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPENSATING, CheckoutSagaStep.C2, CancellationReason.PAYMENT_DECLINED),
+                Arguments.of(CheckoutSagaStep.T3, "payment.authorize.failed WALLET_NOT_FOUND",
+                        reply(s -> s.onPaymentAuthorizeFailed(PaymentDeclineReason.WALLET_NOT_FOUND, MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPENSATING, CheckoutSagaStep.C2, CancellationReason.PAYMENT_DECLINED),
+                Arguments.of(CheckoutSagaStep.T4, "payment.captured", reply(s -> s.onPaymentCaptured(MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.RUNNING, CheckoutSagaStep.T5, null),
+                Arguments.of(CheckoutSagaStep.T5, "order.completed", reply(s -> s.onOrderCompleted(MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPLETED, null, null),
+                Arguments.of(CheckoutSagaStep.C3, "payment.voided", reply(s -> s.onPaymentVoided(MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPENSATING, CheckoutSagaStep.C2, CancellationReason.SAGA_TIMEOUT),
+                Arguments.of(CheckoutSagaStep.C2, "stock.released", reply(s -> s.onStockReleased(MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.COMPENSATING, CheckoutSagaStep.C1, CancellationReason.PAYMENT_DECLINED),
+                Arguments.of(CheckoutSagaStep.C1, "order.cancelled", reply(s -> s.onOrderCancelled(MESSAGE_ID, LATER, POLICY)),
+                        SagaStatus.CANCELLED, null, CancellationReason.INSUFFICIENT_STOCK));
+    }
+
+    @ParameterizedTest(name = "{0} + {1} → {3} {4}")
+    @MethodSource("transitions")
+    @DisplayName("Yoldaki adımın cevabı tablodaki geçişi yapar; yeni adım ilk gönderimiyle ve 30 s'lik süresiyle başlar")
+    void givenWaitingStep_whenReply_thenTransitionFromTable(final CheckoutSagaStep step, final String reply, final Predicate<CheckoutSaga> applyReply,
+                                                           final SagaStatus expectedStatus, final CheckoutSagaStep expectedStep,
+                                                           final CancellationReason expectedReason) {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(step);
+
+        // When
+        final boolean moved = applyReply.test(saga);
+
+        // Then
+        assertThat(moved).as(reply).isTrue();
+        assertThat(saga.getStatus()).isEqualTo(expectedStatus);
+        assertThat(saga.getCurrentStep()).isEqualTo(Optional.ofNullable(expectedStep));
+        assertThat(saga.getCancellationReason()).isEqualTo(Optional.ofNullable(expectedReason));
+        assertThat(saga.getLastModifiedAt()).isEqualTo(LATER);
+        if (expectedStep == null) {
+            assertThat(saga.getStepDeadline()).isEmpty();
+            assertThat(saga.pendingCommand()).isEmpty();
+        } else {
+            assertThat(saga.getStepDeadline()).contains(LATER.plus(STEP_TIMEOUT));
+            assertThat(saga.getStepAttempts()).isEqualTo(1);
+        }
+    }
+
+    static Stream<Arguments> pendingCommands() {
+        final OrderId orderId = OrchestratorValidTestData.Order.ORDER_ID;
+        return Stream.of(
+                Arguments.of(CheckoutSagaStep.T3, new SagaCommand.AuthorizePayment(orderId, OrchestratorValidTestData.Customer.CUSTOMER_ID,
+                        OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY)),
+                Arguments.of(CheckoutSagaStep.T4, new SagaCommand.CapturePayment(orderId)),
+                Arguments.of(CheckoutSagaStep.T5, new SagaCommand.CompleteOrder(orderId)),
+                Arguments.of(CheckoutSagaStep.C3, new SagaCommand.VoidPayment(orderId)),
+                Arguments.of(CheckoutSagaStep.C2, new SagaCommand.ReleaseStock(orderId)),
+                Arguments.of(CheckoutSagaStep.C1, new SagaCommand.CancelOrder(orderId, CancellationReason.INSUFFICIENT_STOCK)));
+    }
+
+    @ParameterizedTest(name = "{0} → {1}")
+    @MethodSource("pendingCommands")
+    @DisplayName("Beklenen adımın komutu: cevaptan ya da timeout'tan sonra gönderilecek olan")
+    void givenWaitingStep_whenPendingCommand_thenCommandOfStep(final CheckoutSagaStep step, final SagaCommand expected) {
+        // When / Then
+        assertThat(CheckoutSagaScenarios.at(step).pendingCommand()).contains(expected);
+    }
+
+    @Test
+    @DisplayName("Başarılı cevap geçmişe yoldaki adımın SUCCEEDED'ını (cevabın eventId'siyle) ve yeni adımın STARTED'ını yazar")
+    void givenStockReserved_whenReply_thenSucceededAndNextStartedRecorded() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T2);
+
+        // When
+        saga.onStockReserved(MESSAGE_ID, LATER, POLICY);
+
+        // Then
+        assertThat(lastTwo(saga)).containsExactly(
+                new SagaStepRecord(CheckoutSagaStep.T2, SagaStepStatus.SUCCEEDED, MESSAGE_ID, null, LATER),
+                new SagaStepRecord(CheckoutSagaStep.T3, SagaStepStatus.STARTED, null, null, LATER));
+    }
+
+    @Test
+    @DisplayName("Ret cevabı yoldaki adımı ret sebebiyle FAILED yazar ve telafi adımını başlatır")
+    void givenStockReserveFailed_whenReply_thenFailedWithReasonAndCompensationStarted() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T2);
+
+        // When
+        saga.onStockReserveFailed(StockRejectionReason.PRICE_CHANGED, MESSAGE_ID, LATER, POLICY);
+
+        // Then
+        assertThat(lastTwo(saga)).containsExactly(
+                new SagaStepRecord(CheckoutSagaStep.T2, SagaStepStatus.FAILED, MESSAGE_ID, "PRICE_CHANGED", LATER),
+                new SagaStepRecord(CheckoutSagaStep.C1, SagaStepStatus.STARTED, null, null, LATER));
+    }
+
+    @Test
+    @DisplayName("Telafide ilk sebep kalır: T2 timeout'unun SAGA_TIMEOUT'u stok iade edilince de iptal sebebidir")
+    void givenTimeoutReason_whenCompensationContinues_thenFirstReasonKept() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.started();
+        saga.onTimeout(NOW.plus(STEP_TIMEOUT), POLICY);
+
+        // When
+        saga.onStockReleased(MESSAGE_ID, LATER, POLICY);
+
+        // Then
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.C1);
+        assertThat(saga.getCancellationReason()).contains(CancellationReason.SAGA_TIMEOUT);
+    }
+
+    @Test
+    @DisplayName("Ret sebebi olmayan ret cevabı kabul edilmez: REPLY_REASON_REQUIRED")
+    void givenNoReason_whenStockReserveFailed_thenReasonRequired() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T2);
+
+        // When / Then
+        assertThatThrownBy(() -> saga.onStockReserveFailed(null, MESSAGE_ID, LATER, POLICY))
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.REPLY_REASON_REQUIRED));
+    }
+
+    // ---------------------------------------------------------------- §5 durum koruması
+
+    @Test
+    @DisplayName("Geçilmiş adımın cevabı (tekrar gelen stock.reserved) yok sayılır: false, saga ve geçmiş değişmez")
+    void givenPassedStep_whenReplyAgain_thenIgnored() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T3);
+        final List<SagaStepRecord> history = saga.getHistory();
+
+        // When
+        final boolean moved = saga.onStockReserved(MESSAGE_ID, LATER, POLICY);
+
+        // Then
+        assertThat(moved).isFalse();
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.RUNNING);
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.T3);
+        assertThat(saga.getHistory()).isEqualTo(history);
+        assertThat(saga.getLastModifiedAt()).isEqualTo(NOW);
+    }
+
+    static Stream<Arguments> lateReserveReplies() {
+        return Stream.of(
+                Arguments.of("stock.reserved", reply(s -> s.onStockReserved(MESSAGE_ID, LATER, POLICY))),
+                Arguments.of("stock.reserve.failed RESERVATION_CLOSED",
+                        reply(s -> s.onStockReserveFailed(StockRejectionReason.RESERVATION_CLOSED, MESSAGE_ID, LATER, POLICY))),
+                Arguments.of("stock.reserve.failed INSUFFICIENT_STOCK",
+                        reply(s -> s.onStockReserveFailed(StockRejectionReason.INSUFFICIENT_STOCK, MESSAGE_ID, LATER, POLICY))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("lateReserveReplies")
+    @DisplayName("T2 timeout'undan sonra (C2) geç gelen reserve cevabı yok sayılır; etkisini yoldaki release geri alır")
+    void givenCompensationAfterT2Timeout_whenLateReserveReply_thenIgnored(final String reply, final Predicate<CheckoutSaga> applyReply) {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.started();
+        saga.onTimeout(NOW.plus(STEP_TIMEOUT), POLICY);
+
+        // When
+        final boolean moved = applyReply.test(saga);
+
+        // Then
+        assertThat(moved).as(reply).isFalse();
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.COMPENSATING);
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.C2);
+    }
+
+    @Test
+    @DisplayName("Bitmiş saga'ya tekrar gelen son cevap yok sayılır")
+    void givenCompletedSaga_whenOrderCompletedAgain_thenIgnored() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.completed();
+
+        // When
+        final boolean moved = saga.onOrderCompleted(MESSAGE_ID, LATER, POLICY);
+
+        // Then
+        assertThat(moved).isFalse();
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.COMPLETED);
+    }
+
+    static Stream<Arguments> unexpectedReplies() {
+        return Stream.of(
+                Arguments.of(CheckoutSagaStep.T2, "payment.captured", reply(s -> s.onPaymentCaptured(MESSAGE_ID, LATER, POLICY))),
+                Arguments.of(CheckoutSagaStep.T2, "order.cancelled", reply(s -> s.onOrderCancelled(MESSAGE_ID, LATER, POLICY))),
+                Arguments.of(CheckoutSagaStep.T3, "payment.voided", reply(s -> s.onPaymentVoided(MESSAGE_ID, LATER, POLICY))),
+                Arguments.of(CheckoutSagaStep.T2, "stock.reserve.failed RESERVATION_CLOSED",
+                        reply(s -> s.onStockReserveFailed(StockRejectionReason.RESERVATION_CLOSED, MESSAGE_ID, LATER, POLICY))),
+                Arguments.of(CheckoutSagaStep.T3, "payment.authorize.failed PAYMENT_CLOSED",
+                        reply(s -> s.onPaymentAuthorizeFailed(PaymentDeclineReason.PAYMENT_CLOSED, MESSAGE_ID, LATER, POLICY))));
+    }
+
+    @ParameterizedTest(name = "{0} + {1}")
+    @MethodSource("unexpectedReplies")
+    @DisplayName("Komutu hiç gönderilmemiş adımın cevabı ya da ileri akışta 'kapanmış' reddi InvalidSagaStateException'dır; saga değişmez")
+    void givenUnexpectedReply_whenReply_thenInvalidSagaState(final CheckoutSagaStep step, final String reply, final Predicate<CheckoutSaga> applyReply) {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(step);
+        final int historySize = saga.getHistory().size();
+
+        // When / Then
+        assertThatThrownBy(() -> applyReply.test(saga))
+                .as(reply)
+                .isInstanceOfSatisfying(InvalidSagaStateException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.INVALID_SAGA_STATE));
+        assertThat(saga.getCurrentStep()).contains(step);
+        assertThat(saga.getHistory()).hasSize(historySize);
+    }
+
+    // ---------------------------------------------------------------- §6 timeout
+
+    @Test
+    @DisplayName("Süre dolmadıysa timeout bir şey değiştirmez")
+    void givenDeadlineNotReached_whenTimeout_thenNotDue() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T2);
+
+        // When
+        final TimeoutOutcome outcome = saga.onTimeout(NOW.plus(STEP_TIMEOUT).minusMillis(1), POLICY);
+
+        // Then
+        assertThat(outcome).isEqualTo(TimeoutOutcome.NOT_DUE);
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.T2);
+        assertThat(saga.getHistory()).hasSize(2);
+    }
+
+    static Stream<Arguments> reversibleTimeouts() {
+        return Stream.of(
+                Arguments.of(CheckoutSagaStep.T2, CheckoutSagaStep.C2),
+                Arguments.of(CheckoutSagaStep.T3, CheckoutSagaStep.C3));
+    }
+
+    @ParameterizedTest(name = "{0} → {1}")
+    @MethodSource("reversibleTimeouts")
+    @DisplayName("Geri alınabilir adımda (T2, T3) timeout telafiye döner: SAGA_TIMEOUT, adım FAILED, telafi STARTED")
+    void givenReversibleStep_whenTimeout_thenCompensationStarted(final CheckoutSagaStep step, final CheckoutSagaStep compensation) {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(step);
+        final Instant due = NOW.plus(STEP_TIMEOUT);
+
+        // When
+        final TimeoutOutcome outcome = saga.onTimeout(due, POLICY);
+
+        // Then
+        assertThat(outcome).isEqualTo(TimeoutOutcome.COMPENSATION_STARTED);
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.COMPENSATING);
+        assertThat(saga.getCurrentStep()).contains(compensation);
+        assertThat(saga.getCancellationReason()).contains(CancellationReason.SAGA_TIMEOUT);
+        assertThat(saga.getStepDeadline()).contains(due.plus(STEP_TIMEOUT));
+        assertThat(lastTwo(saga)).containsExactly(
+                new SagaStepRecord(step, SagaStepStatus.FAILED, null, "SAGA_TIMEOUT", due),
+                new SagaStepRecord(compensation, SagaStepStatus.STARTED, null, null, due));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = CheckoutSagaStep.class, names = {"T4", "T5", "C1", "C2", "C3"})
+    @DisplayName("Sadece ileri giden adımda timeout aynı komutu yeniden gönderir: ikinci gönderim, yeni süre")
+    void givenForwardOnlyStep_whenTimeout_thenRetried(final CheckoutSagaStep step) {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(step);
+        final SagaStatus status = saga.getStatus();
+        final Instant due = saga.getStepDeadline().orElseThrow();
+
+        // When
+        final TimeoutOutcome outcome = saga.onTimeout(due, POLICY);
+
+        // Then
+        assertThat(outcome).isEqualTo(TimeoutOutcome.RETRIED);
+        assertThat(saga.getStatus()).isEqualTo(status);
+        assertThat(saga.getCurrentStep()).contains(step);
+        assertThat(saga.getStepAttempts()).isEqualTo(2);
+        assertThat(saga.getStepDeadline()).contains(due.plus(STEP_TIMEOUT));
+        assertThat(lastTwo(saga)).containsExactly(
+                new SagaStepRecord(step, SagaStepStatus.FAILED, null, "SAGA_TIMEOUT", due),
+                new SagaStepRecord(step, SagaStepStatus.STARTED, null, null, due));
+    }
+
+    @Test
+    @DisplayName("Deneme sınırında saga takılır: süre kalkar, zamanlayıcı onu artık seçmez")
+    void givenMaxAttemptsReached_whenTimeout_thenStuck() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T4);
+        for (int attempt = 1; attempt < OrchestratorValidTestData.MAX_STEP_ATTEMPTS; attempt++) {
+            saga.onTimeout(saga.getStepDeadline().orElseThrow(), POLICY);
+        }
+        final Instant due = saga.getStepDeadline().orElseThrow();
+
+        // When
+        final TimeoutOutcome outcome = saga.onTimeout(due, POLICY);
+
+        // Then
+        assertThat(outcome).isEqualTo(TimeoutOutcome.STUCK);
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.RUNNING);
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.T4);
+        assertThat(saga.getStepAttempts()).isEqualTo(OrchestratorValidTestData.MAX_STEP_ATTEMPTS);
+        assertThat(saga.getStepDeadline()).isEmpty();
+        assertThat(saga.getHistory().getLast()).isEqualTo(new SagaStepRecord(CheckoutSagaStep.T4, SagaStepStatus.FAILED, null, "SAGA_TIMEOUT", due));
+        assertThat(saga.onTimeout(due.plus(STEP_TIMEOUT.multipliedBy(10)), POLICY)).isEqualTo(TimeoutOutcome.NOT_DUE);
+    }
+
+    @Test
+    @DisplayName("Yeniden gönderimden sonra gelen cevap saga'yı ilerletir; yeni adım yine ilk gönderimle başlar")
+    void givenRetriedStep_whenReply_thenNextStepStartsWithFirstAttempt() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T4);
+        saga.onTimeout(saga.getStepDeadline().orElseThrow(), POLICY);
+
+        // When
+        saga.onPaymentCaptured(MESSAGE_ID, LATER, POLICY);
+
+        // Then
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.T5);
+        assertThat(saga.getStepAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Bitmiş saga'nın süresi yoktur: timeout bir şey değiştirmez")
+    void givenCancelledSaga_whenTimeout_thenNotDue() {
+        // Given
+        final CheckoutSaga saga = CheckoutSagaScenarios.cancelled();
+
+        // When / Then
+        assertThat(saga.onTimeout(NOW.plus(STEP_TIMEOUT.multipliedBy(10)), POLICY)).isEqualTo(TimeoutOutcome.NOT_DUE);
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.CANCELLED);
+    }
+
+    // ---------------------------------------------------------------- rehydrate: yapısal kurallar
+
+    @Test
+    @DisplayName("Geçerli alanlarla rehydrate edilen saga okunduğu gibidir")
+    void givenValidFields_whenRehydrate_thenSagaAsStored() {
+        // When
+        final CheckoutSaga saga = new CheckoutSagaBuilder().withValidValues().withVersion(3L).build();
+
+        // Then
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.T2);
+        assertThat(saga.getVersion()).isEqualTo(3L);
+    }
+
+    static Stream<Arguments> stepsNotAllowed() {
+        return Stream.of(
+                Arguments.of(SagaStatus.RUNNING, CheckoutSagaStep.C1),
+                Arguments.of(SagaStatus.RUNNING, CheckoutSagaStep.T1),
+                Arguments.of(SagaStatus.RUNNING, null),
+                Arguments.of(SagaStatus.COMPLETED, CheckoutSagaStep.T5));
+    }
+
+    @ParameterizedTest(name = "{0} · {1}")
+    @MethodSource("stepsNotAllowed")
+    @DisplayName("Durumla uyuşmayan adım reddedilir: STEP_NOT_ALLOWED")
+    void givenStepNotAllowedByStatus_whenRehydrate_thenRejected(final SagaStatus status, final CheckoutSagaStep step) {
+        // When / Then
+        assertThatThrownBy(() -> new CheckoutSagaBuilder().withValidValues().withStatus(status).withCurrentStep(step)
+                .withStepDeadline(null).build())
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.STEP_NOT_ALLOWED));
+    }
+
+    @Test
+    @DisplayName("Telafideki saga'nın iptal sebebi olmalı; ileri akıştakinin olamaz")
+    void givenReasonMismatch_whenRehydrate_thenRejected() {
+        // When / Then
+        assertThatThrownBy(() -> new CheckoutSagaBuilder().withValidValues().withStatus(SagaStatus.COMPENSATING)
+                .withCurrentStep(CheckoutSagaStep.C2).build())
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.CANCELLATION_REASON_REQUIRED));
+        assertThatThrownBy(() -> new CheckoutSagaBuilder().withValidValues().withCancellationReason(CancellationReason.SAGA_TIMEOUT).build())
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.CANCELLATION_REASON_NOT_ALLOWED));
+    }
+
+    @Test
+    @DisplayName("Bitmiş saga'nın süresi olamaz")
+    void givenFinalSagaWithDeadline_whenRehydrate_thenRejected() {
+        // When / Then
+        assertThatThrownBy(() -> new CheckoutSagaBuilder().withValidValues().withStatus(SagaStatus.COMPLETED).withCurrentStep(null).build())
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.STEP_DEADLINE_NOT_ALLOWED));
+    }
+
+    @Test
+    @DisplayName("Geçmişi boş ya da tutarı sıfır saga okunamaz")
+    void givenEmptyHistoryOrZeroAmount_whenRehydrate_thenRejected() {
+        // When / Then
+        assertThatThrownBy(() -> new CheckoutSagaBuilder().withValidValues().withHistory(List.of()).build())
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.HISTORY_REQUIRED));
+        assertThatThrownBy(() -> new CheckoutSagaBuilder().withValidValues().withTotalAmount(OrchestratorValidTestData.tryAmount("0.00")).build())
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.TOTAL_AMOUNT_MUST_BE_POSITIVE));
+    }
+
+    private static Predicate<CheckoutSaga> reply(final Predicate<CheckoutSaga> applyReply) {
+        return applyReply;
+    }
+
+    private static List<SagaStepRecord> lastTwo(final CheckoutSaga saga) {
+        final List<SagaStepRecord> history = saga.getHistory();
+        return history.subList(history.size() - 2, history.size());
+    }
+}

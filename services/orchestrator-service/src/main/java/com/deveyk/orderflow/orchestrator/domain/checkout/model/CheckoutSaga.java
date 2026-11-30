@@ -1,0 +1,440 @@
+package com.deveyk.orderflow.orchestrator.domain.checkout.model;
+
+import com.deveyk.orderflow.orchestrator.domain.checkout.exception.CheckoutSagaErrorCode;
+import com.deveyk.orderflow.orchestrator.domain.checkout.exception.InvalidSagaStateException;
+import com.deveyk.orderflow.orchestrator.domain.common.model.CustomerId;
+import com.deveyk.orderflow.orchestrator.domain.common.model.Money;
+import com.deveyk.orderflow.shared.domain.AggregateRoot;
+import com.deveyk.orderflow.shared.domain.exception.DomainValidationException;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+// Bir siparişin checkout saga'sı (checkout-saga.md); kimliği siparişinkidir. Yolda en fazla bir komut vardır:
+// currentStep cevabı beklenen adımdır. on… metotları belgenin §3 tablosunun satırlarıdır; true: saga değişti,
+// false: cevap yok sayıldı (§5). Gönderilecek komut pendingCommand(); saga komutu kendisi göndermez.
+@Getter
+public class CheckoutSaga extends AggregateRoot<OrderId> {
+
+    private final OrderId id;
+    private final CustomerId customerId;
+    private final Money totalAmount;
+    private SagaStatus status;
+    @Getter(AccessLevel.NONE)
+    private CheckoutSagaStep currentStep;           // son durumlarda null
+    @Getter(AccessLevel.NONE)
+    private CancellationReason cancellationReason;  // ilk kaydedilen sebep; sonra gelen ezmez
+    @Getter(AccessLevel.NONE)
+    private Instant stepDeadline;                   // son durumlarda ve takılmış saga'da null
+    private int stepAttempts;                       // yoldaki komutun kaçıncı gönderimi
+    @Getter(AccessLevel.NONE)
+    private final List<SagaStepRecord> history;     // sadece ekleme
+    private final Instant startedAt;
+    private Instant lastModifiedAt;
+
+    @Builder(builderMethodName = "rehydrate", builderClassName = "Rehydrator")
+    private CheckoutSaga(final OrderId id,
+                         final CustomerId customerId,
+                         final Money totalAmount,
+                         final SagaStatus status,
+                         final CheckoutSagaStep currentStep,
+                         final CancellationReason cancellationReason,
+                         final Instant stepDeadline,
+                         final int stepAttempts,
+                         final List<SagaStepRecord> history,
+                         final Instant startedAt,
+                         final Instant lastModifiedAt,
+                         final long version) {
+
+        if (id == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.SAGA_ID_REQUIRED);
+        }
+
+        if (customerId == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.CUSTOMER_REQUIRED);
+        }
+
+        if (totalAmount == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.TOTAL_AMOUNT_REQUIRED);
+        }
+
+        if (!totalAmount.isPositive()) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.TOTAL_AMOUNT_MUST_BE_POSITIVE);
+        }
+
+        if (status == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.SAGA_STATUS_REQUIRED);
+        }
+
+        if (!status.allows(currentStep)) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.STEP_NOT_ALLOWED, status.name(), currentStep == null ? "-" : currentStep.name());
+        }
+
+        if (status.needsCancellationReason() && cancellationReason == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.CANCELLATION_REASON_REQUIRED, status.name());
+        }
+
+        if (!status.needsCancellationReason() && cancellationReason != null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.CANCELLATION_REASON_NOT_ALLOWED, status.name());
+        }
+
+        if (status.isFinal() && stepDeadline != null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.STEP_DEADLINE_NOT_ALLOWED, status.name());
+        }
+
+        if (stepAttempts < 0) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.STEP_ATTEMPTS_NEGATIVE, String.valueOf(stepAttempts));
+        }
+
+        if (history == null || history.isEmpty() || history.stream().anyMatch(Objects::isNull)) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.HISTORY_REQUIRED);
+        }
+
+        if (startedAt == null || lastModifiedAt == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.TIMESTAMP_REQUIRED);
+        }
+
+        this.id = id;
+        this.customerId = customerId;
+        this.totalAmount = totalAmount;
+        this.status = status;
+        this.currentStep = currentStep;
+        this.cancellationReason = cancellationReason;
+        this.stepDeadline = stepDeadline;
+        this.stepAttempts = stepAttempts;
+        this.history = new ArrayList<>(history);
+        this.startedAt = startedAt;
+        this.lastModifiedAt = lastModifiedAt;
+        restoreVersion(version);
+    }
+
+    // §1 · order.created (T1) → RUNNING T2 (stock.reserve.requested). Komutu satırlarla handler gönderir.
+    public static CheckoutSaga start(final OrderId orderId,
+                                     final CustomerId customerId,
+                                     final Money totalAmount,
+                                     final UUID messageId,
+                                     final Instant now,
+                                     final SagaTimeoutPolicy policy) {
+
+        requireMessageId(messageId);
+        requireNow(now);
+        requirePolicy(policy);
+
+        final List<SagaStepRecord> history = List.of(
+                SagaStepRecord.succeeded(CheckoutSagaStep.T1, messageId, now),
+                SagaStepRecord.started(CheckoutSagaStep.T2, now)
+        );
+
+        return new CheckoutSaga(orderId, customerId, totalAmount, SagaStatus.RUNNING, CheckoutSagaStep.T2, null, policy.deadlineFrom(now), 1, history, now, now, 0L);
+    }
+
+    // ---------------------------------------------------------------- §3 ileri akış
+
+    // RUNNING T2 + stock.reserved → RUNNING T3 (payment.authorize.requested)
+    public boolean onStockReserved(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.T2)) {
+            return false;
+        }
+
+        completeCurrentStep(messageId, now);
+        startStep(CheckoutSagaStep.T3, now, policy);
+        return true;
+    }
+
+    // RUNNING T2 + stock.reserve.failed → COMPENSATING C1 (order.cancel.requested); ret sebebi iptal sebebi olur
+    public boolean onStockReserveFailed(final StockRejectionReason reason, final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReason(reason, "StockReserveFailed");
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.T2)) {
+            return false;
+        }
+
+        final CancellationReason cancellation = reason.asCancellationReason()
+                .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, "T2 " + reason.name()));
+
+        failCurrentStep(reason.name(), messageId, now);
+        startCompensation(CheckoutSagaStep.C1, cancellation, now, policy);
+        return true;
+    }
+
+    // RUNNING T3 + payment.authorized → RUNNING T4 (payment.capture.requested)
+    public boolean onPaymentAuthorized(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.T3)) {
+            return false;
+        }
+
+        completeCurrentStep(messageId, now);
+        startStep(CheckoutSagaStep.T4, now, policy);
+        return true;
+    }
+
+    // RUNNING T3 + payment.authorize.failed → COMPENSATING C2 (stock.release.requested), sebep PAYMENT_DECLINED
+    public boolean onPaymentAuthorizeFailed(final PaymentDeclineReason reason, final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReason(reason, "PaymentAuthorizeFailed");
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.T3)) {
+            return false;
+        }
+
+        final CancellationReason cancellation = reason.asCancellationReason()
+                .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, "T3 " + reason.name()));
+
+        failCurrentStep(reason.name(), messageId, now);
+        startCompensation(CheckoutSagaStep.C2, cancellation, now, policy);
+        return true;
+    }
+
+    // RUNNING T4 + payment.captured → RUNNING T5 (order.complete.requested)
+    public boolean onPaymentCaptured(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.T4)) {
+            return false;
+        }
+
+        completeCurrentStep(messageId, now);
+        startStep(CheckoutSagaStep.T5, now, policy);
+        return true;
+    }
+
+    // RUNNING T5 + order.completed → COMPLETED
+    public boolean onOrderCompleted(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.T5)) {
+            return false;
+        }
+
+        completeCurrentStep(messageId, now);
+        finish(SagaStatus.COMPLETED, now);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- §3 telafi (C3 → C2 → C1)
+
+    // COMPENSATING C3 + payment.voided → COMPENSATING C2 (stock.release.requested)
+    public boolean onPaymentVoided(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.C3)) {
+            return false;
+        }
+
+        completeCurrentStep(messageId, now);
+        startStep(CheckoutSagaStep.C2, now, policy);
+        return true;
+    }
+
+    // COMPENSATING C2 + stock.released → COMPENSATING C1 (order.cancel.requested)
+    public boolean onStockReleased(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.C2)) {
+            return false;
+        }
+
+        completeCurrentStep(messageId, now);
+        startStep(CheckoutSagaStep.C1, now, policy);
+        return true;
+    }
+
+    // COMPENSATING C1 + order.cancelled → CANCELLED
+    public boolean onOrderCancelled(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireReply(messageId, now, policy);
+
+        if (!isWaitingFor(CheckoutSagaStep.C1)) {
+            return false;
+        }
+
+        completeCurrentStep(messageId, now);
+        finish(SagaStatus.CANCELLED, now);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- §6 timeout
+
+    // T2 → C2 ve T3 → C3 (geri alınabilir adımlar telafiye döner); diğer adımların komutu yeniden gönderilir, deneme
+    // sınırında saga takılır: süresi kalkar, zamanlayıcı onu artık seçmez.
+    public TimeoutOutcome onTimeout(final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireNow(now);
+        requirePolicy(policy);
+
+        if (stepDeadline == null || now.isBefore(stepDeadline)) {
+            return TimeoutOutcome.NOT_DUE;
+        }
+
+        failCurrentStep(CancellationReason.SAGA_TIMEOUT.name(), null, now);
+
+        if (currentStep == CheckoutSagaStep.T2) {
+            startCompensation(CheckoutSagaStep.C2, CancellationReason.SAGA_TIMEOUT, now, policy);
+            return TimeoutOutcome.COMPENSATION_STARTED;
+        }
+
+        if (currentStep == CheckoutSagaStep.T3) {
+            startCompensation(CheckoutSagaStep.C3, CancellationReason.SAGA_TIMEOUT, now, policy);
+            return TimeoutOutcome.COMPENSATION_STARTED;
+        }
+
+        if (stepAttempts >= policy.maxStepAttempts()) {
+            this.stepDeadline = null;
+            this.lastModifiedAt = now;
+            return TimeoutOutcome.STUCK;
+        }
+
+        this.stepAttempts++;
+        this.stepDeadline = policy.deadlineFrom(now);
+        this.lastModifiedAt = now;
+
+        append(SagaStepRecord.started(currentStep, now));
+        return TimeoutOutcome.RETRIED;
+    }
+
+    // ---------------------------------------------------------------- sorgular
+
+    // Beklenen adımın komutu: bir cevaptan ya da timeout'tan sonra gönderilir. T2'nin komutu sadece başlangıçta,
+    // satırlarla gider (satırlar saklanmaz); son durumlarda komut yoktur.
+    public Optional<SagaCommand> pendingCommand() {
+
+        return getCurrentStep().flatMap(step -> switch (step) {
+            case T1, T2 -> Optional.empty();
+            case T3 -> Optional.of(new SagaCommand.AuthorizePayment(id, customerId, totalAmount));
+            case T4 -> Optional.of(new SagaCommand.CapturePayment(id));
+            case T5 -> Optional.of(new SagaCommand.CompleteOrder(id));
+            case C1 -> Optional.of(new SagaCommand.CancelOrder(id, cancellationReason));
+            case C2 -> Optional.of(new SagaCommand.ReleaseStock(id));
+            case C3 -> Optional.of(new SagaCommand.VoidPayment(id));
+        });
+
+    }
+
+    public Optional<CheckoutSagaStep> getCurrentStep() {
+        return Optional.ofNullable(currentStep);
+    }
+
+    public Optional<CancellationReason> getCancellationReason() {
+        return Optional.ofNullable(cancellationReason);
+    }
+
+    public Optional<Instant> getStepDeadline() {
+        return Optional.ofNullable(stepDeadline);
+    }
+
+    public List<SagaStepRecord> getHistory() {
+        return List.copyOf(history);
+    }
+
+    // ---------------------------------------------------------------- iç yardımcılar
+
+    // §5: yoldaki adımın cevabı → true. Geçilmiş adımın cevabı ya da telafide gelen ileri adım cevabı → false
+    // (yok sayılır; geç cevabın etkisini yoldaki telafi komutu geri alır). Komutu hiç gönderilmemiş adımın cevabı
+    // gelemez: InvalidSagaStateException.
+    private boolean isWaitingFor(final CheckoutSagaStep step) {
+
+        final boolean commandSent = history.stream().anyMatch(r -> r.step() == step && r.status() == SagaStepStatus.STARTED);
+
+        if (!commandSent) {
+            throw new InvalidSagaStateException(id, status, currentStep, step.name());
+        }
+
+        return currentStep == step;
+    }
+
+    private void completeCurrentStep(final UUID messageId, final Instant now) {
+        append(SagaStepRecord.succeeded(currentStep, messageId, now));
+    }
+
+    private void failCurrentStep(final String failureCode, final UUID messageId, final Instant now) {
+        append(SagaStepRecord.failed(currentStep, messageId, failureCode, now));
+    }
+
+    // Yeni adım: yönü RUNNING mi COMPENSATING mi olduğunu belirler; ilk gönderim, yeni süre.
+    private void startStep(final CheckoutSagaStep step, final Instant now, final SagaTimeoutPolicy policy) {
+
+        this.status = step.direction() == SagaDirection.FORWARD ? SagaStatus.RUNNING : SagaStatus.COMPENSATING;
+        this.currentStep = step;
+        this.stepAttempts = 1;
+        this.stepDeadline = policy.deadlineFrom(now);
+        this.lastModifiedAt = now;
+
+        append(SagaStepRecord.started(step, now));
+    }
+
+    // İlk iptal sebebi kalır: telafi sürerken gelen ikinci sebep onu ezmez.
+    private void startCompensation(final CheckoutSagaStep step, final CancellationReason reason, final Instant now, final SagaTimeoutPolicy policy) {
+
+        if (this.cancellationReason == null) {
+            this.cancellationReason = reason;
+        }
+
+        startStep(step, now, policy);
+    }
+
+    private void finish(final SagaStatus finalStatus, final Instant now) {
+
+        this.status = finalStatus;
+        this.currentStep = null;
+        this.stepDeadline = null;
+        this.stepAttempts = 0;
+        this.lastModifiedAt = now;
+
+    }
+
+    private void append(final SagaStepRecord stepRecord) {
+        history.add(stepRecord);
+    }
+
+    private static void requireReply(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
+
+        requireMessageId(messageId);
+        requireNow(now);
+        requirePolicy(policy);
+
+    }
+
+    private static void requireReason(final Enum<?> reason, final String reply) {
+        if (reason == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.REPLY_REASON_REQUIRED, reply);
+        }
+    }
+
+    private static void requireMessageId(final UUID messageId) {
+        if (messageId == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.MESSAGE_ID_REQUIRED);
+        }
+    }
+
+    private static void requireNow(final Instant now) {
+        if (now == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.TIMESTAMP_REQUIRED);
+        }
+    }
+
+    private static void requirePolicy(final SagaTimeoutPolicy policy) {
+        if (policy == null) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.TIMEOUT_POLICY_REQUIRED);
+        }
+    }
+}
