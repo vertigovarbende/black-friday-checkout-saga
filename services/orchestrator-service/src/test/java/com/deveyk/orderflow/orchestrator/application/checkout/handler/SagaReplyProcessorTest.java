@@ -53,7 +53,7 @@ class SagaReplyProcessorTest extends OrderflowUnitTest {
     @DisplayName("Saga değiştiyse kaydedilir ve yeni adımın komutu gönderilir")
     void givenReplyMovesSaga_whenProcess_thenSavedAndNextCommandSent() {
         // Given
-        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T2);
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.STOCK_RESERVE);
         Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(saga));
 
         // When
@@ -63,7 +63,7 @@ class SagaReplyProcessorTest extends OrderflowUnitTest {
         Mockito.verify(checkoutSagaSavePort).update(saga);
         Mockito.verify(checkoutSagaCommandPort).send(new SagaCommand.AuthorizePayment(ORDER_ID, OrchestratorValidTestData.Customer.CUSTOMER_ID,
                 OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY));
-        assertThat(logTracker.findMessage(Level.INFO, "Checkout saga moved orderId=" + ORDER_ID.value() + " reply=stock.reserved status=RUNNING step=T3"))
+        assertThat(logTracker.findMessage(Level.INFO, "Checkout saga moved orderId=" + ORDER_ID.value() + " reply=stock.reserved status=RUNNING step=PAYMENT_AUTHORIZE"))
                 .isPresent();
     }
 
@@ -71,7 +71,7 @@ class SagaReplyProcessorTest extends OrderflowUnitTest {
     @DisplayName("Saga bittiyse kaydedilir, komut gönderilmez")
     void givenLastReply_whenProcess_thenSavedWithoutCommand() {
         // Given
-        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T5);
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.ORDER_COMPLETE);
         Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(saga));
 
         // When
@@ -87,7 +87,7 @@ class SagaReplyProcessorTest extends OrderflowUnitTest {
     @DisplayName("Yok sayılan cevap: kaydedilmez, komut gönderilmez, INFO yazılır")
     void givenIgnoredReply_whenProcess_thenNothingSavedOrSent() {
         // Given
-        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.T4)));
+        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.PAYMENT_CAPTURE)));
 
         // When
         processor.process(ORDER_ID, "payment.authorized", s -> s.onPaymentAuthorized(UUID.randomUUID(), LATER, POLICY));
@@ -102,7 +102,7 @@ class SagaReplyProcessorTest extends OrderflowUnitTest {
     @DisplayName("Beklenemeyecek cevap InvalidSagaStateException olarak yukarı çıkar; kaydedilmez, komut gönderilmez")
     void givenUnexpectedReply_whenProcess_thenInvalidSagaState() {
         // Given
-        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.T2)));
+        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.STOCK_RESERVE)));
 
         // When / Then
         assertThatThrownBy(() -> processor.process(ORDER_ID, "payment.captured", s -> s.onPaymentCaptured(UUID.randomUUID(), LATER, POLICY)))

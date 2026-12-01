@@ -55,7 +55,7 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Süre dolmamışsa (zamanlayıcı seçtikten sonra cevap geldi) bir şey kaydedilmez, komut gönderilmez")
     void givenDeadlineNotReached_whenHandle_thenNothingChanges() {
         // Given
-        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.T3)));
+        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.PAYMENT_AUTHORIZE)));
         clock.setTo(NOW.plusSeconds(10));
 
         // When
@@ -69,7 +69,7 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("T3'te timeout: saga telafiye geçer, payment.void.requested gönderilir, WARN yazılır")
     void givenAuthorizeTimedOut_whenHandle_thenVoidRequested() {
         // Given
-        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T3);
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.PAYMENT_AUTHORIZE);
         Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(saga));
         clock.setTo(NOW.plus(STEP_TIMEOUT));
 
@@ -77,18 +77,18 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
         handler.handle(USE_CASE);
 
         // Then
-        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.C3);
+        assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.PAYMENT_VOID);
         Mockito.verify(checkoutSagaSavePort).update(saga);
         Mockito.verify(checkoutSagaCommandPort).send(new SagaCommand.VoidPayment(ORDER_ID));
         Mockito.verifyNoMoreInteractions(checkoutSagaCommandPort);
-        assertThat(logTracker.findMessage(Level.WARN, "Checkout saga step timed out orderId=" + ORDER_ID.value() + " step=T3")).isPresent();
+        assertThat(logTracker.findMessage(Level.WARN, "Checkout saga step timed out orderId=" + ORDER_ID.value() + " step=PAYMENT_AUTHORIZE")).isPresent();
     }
 
     @Test
     @DisplayName("T4'te timeout: payment.capture.requested yeniden gönderilir")
     void givenCaptureTimedOut_whenHandle_thenCaptureRequestedAgain() {
         // Given
-        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T4);
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.PAYMENT_CAPTURE);
         Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(saga));
         clock.setTo(NOW.plus(STEP_TIMEOUT));
 
@@ -106,7 +106,7 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Deneme sınırında saga takılır: kaydedilir, komut gönderilmez, ERROR yazılır")
     void givenLastAttemptTimedOut_whenHandle_thenStuckWithoutCommand() {
         // Given
-        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.T4);
+        final CheckoutSaga saga = CheckoutSagaScenarios.at(CheckoutSagaStep.PAYMENT_CAPTURE);
         for (int attempt = 1; attempt < OrchestratorValidTestData.MAX_STEP_ATTEMPTS; attempt++) {
             saga.onTimeout(saga.getStepDeadline().orElseThrow(), OrchestratorValidTestData.POLICY);
         }
@@ -121,7 +121,7 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
         Mockito.verify(checkoutSagaSavePort).update(saga);
         Mockito.verifyNoInteractions(checkoutSagaCommandPort);
         assertThat(logTracker.findMessage(Level.ERROR, "Checkout saga stuck, step will not be sent again orderId=" + ORDER_ID.value()
-                + " step=T4 attempts=" + OrchestratorValidTestData.MAX_STEP_ATTEMPTS)).isPresent();
+                + " step=PAYMENT_CAPTURE attempts=" + OrchestratorValidTestData.MAX_STEP_ATTEMPTS)).isPresent();
     }
 
     @Test

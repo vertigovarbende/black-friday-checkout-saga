@@ -66,7 +66,7 @@ class StartCheckoutSagaUseCaseHandlerTest extends OrderflowUnitTest {
         final ArgumentCaptor<CheckoutSaga> created = ArgumentCaptor.forClass(CheckoutSaga.class);
         Mockito.verify(checkoutSagaSavePort).create(created.capture());
         assertThat(created.getValue().getStatus()).isEqualTo(SagaStatus.RUNNING);
-        assertThat(created.getValue().getCurrentStep()).contains(CheckoutSagaStep.T2);
+        assertThat(created.getValue().getCurrentStep()).contains(CheckoutSagaStep.STOCK_RESERVE);
         assertThat(created.getValue().getHistory().getFirst().messageId()).isEqualTo(useCase.messageId());
         Mockito.verify(checkoutSagaCommandPort).send(new SagaCommand.ReserveStock(ORDER_ID, List.of(OrchestratorValidTestData.Order.LINE)));
         Mockito.verifyNoMoreInteractions(checkoutSagaCommandPort);
@@ -76,7 +76,7 @@ class StartCheckoutSagaUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Saga zaten varsa (yeni eventId'li order.created) bir şey kaydedilmez, komut gönderilmez")
     void givenSagaExists_whenHandle_thenNothingChanges() {
         // Given
-        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.T3)));
+        Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.PAYMENT_AUTHORIZE)));
 
         // When
         handler.handle(new StartCheckoutSagaUseCaseBuilder().withValidValues().build());

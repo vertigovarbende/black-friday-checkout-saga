@@ -15,18 +15,18 @@ class SagaStepRecordTest {
     @DisplayName("Yön adımdan çıkar: T adımları FORWARD, C adımları COMPENSATION")
     void givenSteps_whenDirection_thenDerivedFromStep() {
         // When / Then
-        assertThat(SagaStepRecord.started(CheckoutSagaStep.T3, NOW).direction()).isEqualTo(SagaDirection.FORWARD);
-        assertThat(SagaStepRecord.started(CheckoutSagaStep.C3, NOW).direction()).isEqualTo(SagaDirection.COMPENSATION);
+        assertThat(SagaStepRecord.started(CheckoutSagaStep.PAYMENT_AUTHORIZE, NOW).direction()).isEqualTo(SagaDirection.FORWARD);
+        assertThat(SagaStepRecord.started(CheckoutSagaStep.PAYMENT_VOID, NOW).direction()).isEqualTo(SagaDirection.COMPENSATION);
     }
 
     @Test
     @DisplayName("FAILED kaydın hata kodu olmalı; diğerlerinin olamaz")
     void givenFailureCodeMismatch_whenCreate_thenRejected() {
         // When / Then
-        assertThatThrownBy(() -> SagaStepRecord.failed(CheckoutSagaStep.T2, null, " ", NOW))
+        assertThatThrownBy(() -> SagaStepRecord.failed(CheckoutSagaStep.STOCK_RESERVE, null, " ", NOW))
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.FAILURE_CODE_REQUIRED));
-        assertThatThrownBy(() -> new SagaStepRecord(CheckoutSagaStep.T2, SagaStepStatus.SUCCEEDED, null, "SAGA_TIMEOUT", NOW))
+        assertThatThrownBy(() -> new SagaStepRecord(CheckoutSagaStep.STOCK_RESERVE, SagaStepStatus.SUCCEEDED, null, "SAGA_TIMEOUT", NOW))
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.FAILURE_CODE_NOT_ALLOWED));
     }
@@ -35,7 +35,7 @@ class SagaStepRecordTest {
     @DisplayName("Adım, durum ve zaman zorunludur")
     void givenMissingField_whenCreate_thenRejected() {
         // When / Then
-        assertThatThrownBy(() -> SagaStepRecord.started(CheckoutSagaStep.T2, null))
+        assertThatThrownBy(() -> SagaStepRecord.started(CheckoutSagaStep.STOCK_RESERVE, null))
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.STEP_RECORD_FIELD_REQUIRED))
                 .hasMessageContaining("occurredAt");

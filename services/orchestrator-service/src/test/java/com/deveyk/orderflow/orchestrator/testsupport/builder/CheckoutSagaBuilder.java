@@ -38,12 +38,12 @@ public class CheckoutSagaBuilder implements TestDataBuilder<CheckoutSaga> {
         this.customerId = OrchestratorValidTestData.Customer.CUSTOMER_ID;
         this.totalAmount = OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY;
         this.status = SagaStatus.RUNNING;
-        this.currentStep = CheckoutSagaStep.T2;
+        this.currentStep = CheckoutSagaStep.STOCK_RESERVE;
         this.cancellationReason = null;
         this.stepDeadline = OrchestratorValidTestData.POLICY.deadlineFrom(now);
         this.stepAttempts = 1;
-        this.history = List.of(SagaStepRecord.succeeded(CheckoutSagaStep.T1, UUID.randomUUID(), now),
-                SagaStepRecord.started(CheckoutSagaStep.T2, now));
+        this.history = List.of(SagaStepRecord.succeeded(CheckoutSagaStep.ORDER_CREATED, UUID.randomUUID(), now),
+                SagaStepRecord.started(CheckoutSagaStep.STOCK_RESERVE, now));
         this.startedAt = now;
         this.lastModifiedAt = now;
         this.version = 0L;

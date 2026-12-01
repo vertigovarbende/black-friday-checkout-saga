@@ -256,8 +256,8 @@ services:
       - "3000:3000"
 
   # ------------------------------------------------------------------ apps
-  # Jar'lar host'ta üretilir: mvn -pl services/order-service,services/product-service,services/payment-service -am package -DskipTests
-  # IDE'den aynı servisi çalıştırırken onu burada açma: ikisi de aynı portu kullanır (8081, 8082, 8084).
+  # Jar'lar host'ta üretilir: mvn -pl services/order-service,services/product-service,services/payment-service,services/orchestrator-service -am package -DskipTests
+  # IDE'den aynı servisi çalıştırırken onu burada açma: ikisi de aynı portu kullanır (8081, 8082, 8084, 8087).
 
   order-service:
     build:
@@ -337,6 +337,32 @@ services:
       orderflow.logs: "true"
     ports:
       - "8084:8084"
+
+  orchestrator-service:
+    build:
+      context: ../../services/orchestrator-service
+    image: orderflow/orchestrator-service:local
+    profiles: [apps]
+    restart: unless-stopped
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+      # Saga'nın yedi komut topic'ini açılışta servis açar; Debezium'dan önce var olmalı.
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: compose
+    mem_limit: 768m
+    labels:
+      orderflow.logs: "true"
+    ports:
+      - "8087:8087"
 
 volumes:
   postgres-primary-data:
