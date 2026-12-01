@@ -1,6 +1,76 @@
 spring:
   application:
     name: orchestrator-service
+  flyway:
+    locations: classpath:db/migration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  # Ortak consumer / producer ayarları shared-kafka'dan varsayılan olarak gelir (KafkaDefaultsEnvironmentPostProcessor).
+  kafka:
+    bootstrap-servers: localhost:9092,localhost:9094,localhost:9096
 
 server:
-  port: 8082
+  port: 8087   # 8081 order, 8082 product, 8083 Kafka Connect, 8084 payment, 8085 notification, 8086 feed
+
+orderflow:
+  datasource:
+    primary:
+      jdbc-url: jdbc:postgresql://localhost:5432/orchestrator_service
+      username: orchestrator_service
+      password: orchestrator_service
+      pool-name: orchestrator-primary
+      maximum-pool-size: 10
+    replica:
+      jdbc-url: jdbc:postgresql://localhost:5433/orchestrator_service
+      username: orchestrator_service
+      password: orchestrator_service
+      pool-name: orchestrator-replica
+      maximum-pool-size: 10
+      read-only: true
+  # Komut başına bekleme süresi ve ileri adımlarda en fazla gönderim sayısı (checkout-saga.md §6).
+  saga:
+    step-timeout: 30s
+    max-step-attempts: 5
+  # orchestrator-service'in açtığı topic'ler (yedi komut, Debezium heartbeat). Compose'da 3 broker; testlerde tek
+  # broker olduğu için RF ve min ISR 1.
+  kafka:
+    topics:
+      partitions: 3
+      replication-factor: 3
+      min-insync-replicas: 2
+
+logging:
+  level:
+    root: INFO
+    com.deveyk.orderflow: INFO
+    org.apache.kafka: WARN
+  structured:
+    json:
+      add:
+        service: ${spring.application.name}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  # /actuator/health/liveness ve /readiness: Kubernetes probe'ları için (Faz 7).
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
+  # Metriklerin tek yolu Prometheus'un scrape ettiği /actuator/prometheus; starter'ın OTLP metrik export'u kapalı.
+  otlp:
+    metrics:
+      export:
+        enabled: false

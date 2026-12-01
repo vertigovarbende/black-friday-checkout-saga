@@ -31,3 +31,12 @@ scrape_configs:
       - targets: ["host.docker.internal:8084"]
         labels:
           run: ide
+  - job_name: orchestrator-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["orchestrator-service:8087"]
+        labels:
+          run: compose
+      - targets: ["host.docker.internal:8087"]
+        labels:
+          run: ide

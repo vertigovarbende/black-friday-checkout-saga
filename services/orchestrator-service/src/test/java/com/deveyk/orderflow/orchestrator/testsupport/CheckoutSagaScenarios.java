@@ -26,37 +26,37 @@ public final class CheckoutSagaScenarios {
     public static CheckoutSaga at(final CheckoutSagaStep step) {
 
         final CheckoutSaga saga = started();
-        if (step == CheckoutSagaStep.T2) {
+        if (step == CheckoutSagaStep.STOCK_RESERVE) {
             return saga;
         }
 
-        if (step == CheckoutSagaStep.C1) {
+        if (step == CheckoutSagaStep.ORDER_CANCEL) {
             saga.onStockReserveFailed(StockRejectionReason.INSUFFICIENT_STOCK, UUID.randomUUID(), NOW, POLICY);
             return saga;
         }
 
         saga.onStockReserved(UUID.randomUUID(), NOW, POLICY);
-        if (step == CheckoutSagaStep.T3) {
+        if (step == CheckoutSagaStep.PAYMENT_AUTHORIZE) {
             return saga;
         }
 
-        if (step == CheckoutSagaStep.C2) {
+        if (step == CheckoutSagaStep.STOCK_RELEASE) {
             saga.onPaymentAuthorizeFailed(PaymentDeclineReason.INSUFFICIENT_FUNDS, UUID.randomUUID(), NOW, POLICY);
             return saga;
         }
 
-        if (step == CheckoutSagaStep.C3) {
+        if (step == CheckoutSagaStep.PAYMENT_VOID) {
             saga.onTimeout(NOW.plus(STEP_TIMEOUT), POLICY);
             return saga;
         }
 
         saga.onPaymentAuthorized(UUID.randomUUID(), NOW, POLICY);
-        if (step == CheckoutSagaStep.T4) {
+        if (step == CheckoutSagaStep.PAYMENT_CAPTURE) {
             return saga;
         }
 
         saga.onPaymentCaptured(UUID.randomUUID(), NOW, POLICY);
-        if (step == CheckoutSagaStep.T5) {
+        if (step == CheckoutSagaStep.ORDER_COMPLETE) {
             return saga;
         }
 
@@ -64,13 +64,13 @@ public final class CheckoutSagaScenarios {
     }
 
     public static CheckoutSaga completed() {
-        final CheckoutSaga saga = at(CheckoutSagaStep.T5);
+        final CheckoutSaga saga = at(CheckoutSagaStep.ORDER_COMPLETE);
         saga.onOrderCompleted(UUID.randomUUID(), NOW, POLICY);
         return saga;
     }
 
     public static CheckoutSaga cancelled() {
-        final CheckoutSaga saga = at(CheckoutSagaStep.C1);
+        final CheckoutSaga saga = at(CheckoutSagaStep.ORDER_CANCEL);
         saga.onOrderCancelled(UUID.randomUUID(), NOW, POLICY);
         return saga;
     }

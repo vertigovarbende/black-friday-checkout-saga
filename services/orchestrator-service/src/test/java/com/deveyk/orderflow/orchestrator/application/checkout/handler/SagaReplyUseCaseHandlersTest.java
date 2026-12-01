@@ -57,40 +57,40 @@ class SagaReplyUseCaseHandlersTest extends OrderflowUnitTest {
 
     static Stream<Arguments> replies() {
         return Stream.of(
-                Arguments.of(CheckoutSagaStep.T2, "stock.reserved",
+                Arguments.of(CheckoutSagaStep.STOCK_RESERVE, "stock.reserved",
                         handle(p -> new ApplyStockReservedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyStockReservedUseCase(ORDER_ID, UUID.randomUUID()))),
                         SagaStatus.RUNNING, new SagaCommand.AuthorizePayment(ORDER_ID, OrchestratorValidTestData.Customer.CUSTOMER_ID,
                                 OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY)),
-                Arguments.of(CheckoutSagaStep.T2, "stock.reserve.failed",
+                Arguments.of(CheckoutSagaStep.STOCK_RESERVE, "stock.reserve.failed",
                         handle(p -> new ApplyStockReserveFailedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyStockReserveFailedUseCase(ORDER_ID, UUID.randomUUID(), StockRejectionReason.INSUFFICIENT_STOCK))),
                         SagaStatus.COMPENSATING, new SagaCommand.CancelOrder(ORDER_ID, CancellationReason.INSUFFICIENT_STOCK)),
-                Arguments.of(CheckoutSagaStep.T3, "payment.authorized",
+                Arguments.of(CheckoutSagaStep.PAYMENT_AUTHORIZE, "payment.authorized",
                         handle(p -> new ApplyPaymentAuthorizedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyPaymentAuthorizedUseCase(ORDER_ID, UUID.randomUUID()))),
                         SagaStatus.RUNNING, new SagaCommand.CapturePayment(ORDER_ID)),
-                Arguments.of(CheckoutSagaStep.T3, "payment.authorize.failed",
+                Arguments.of(CheckoutSagaStep.PAYMENT_AUTHORIZE, "payment.authorize.failed",
                         handle(p -> new ApplyPaymentAuthorizeFailedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyPaymentAuthorizeFailedUseCase(ORDER_ID, UUID.randomUUID(), PaymentDeclineReason.WALLET_NOT_FOUND))),
                         SagaStatus.COMPENSATING, new SagaCommand.ReleaseStock(ORDER_ID)),
-                Arguments.of(CheckoutSagaStep.T4, "payment.captured",
+                Arguments.of(CheckoutSagaStep.PAYMENT_CAPTURE, "payment.captured",
                         handle(p -> new ApplyPaymentCapturedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyPaymentCapturedUseCase(ORDER_ID, UUID.randomUUID()))),
                         SagaStatus.RUNNING, new SagaCommand.CompleteOrder(ORDER_ID)),
-                Arguments.of(CheckoutSagaStep.T5, "order.completed",
+                Arguments.of(CheckoutSagaStep.ORDER_COMPLETE, "order.completed",
                         handle(p -> new ApplyOrderCompletedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyOrderCompletedUseCase(ORDER_ID, UUID.randomUUID()))),
                         SagaStatus.COMPLETED, null),
-                Arguments.of(CheckoutSagaStep.C3, "payment.voided",
+                Arguments.of(CheckoutSagaStep.PAYMENT_VOID, "payment.voided",
                         handle(p -> new ApplyPaymentVoidedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyPaymentVoidedUseCase(ORDER_ID, UUID.randomUUID()))),
                         SagaStatus.COMPENSATING, new SagaCommand.ReleaseStock(ORDER_ID)),
-                Arguments.of(CheckoutSagaStep.C2, "stock.released",
+                Arguments.of(CheckoutSagaStep.STOCK_RELEASE, "stock.released",
                         handle(p -> new ApplyStockReleasedUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyStockReleasedUseCase(ORDER_ID, UUID.randomUUID()))),
                         SagaStatus.COMPENSATING, new SagaCommand.CancelOrder(ORDER_ID, CancellationReason.PAYMENT_DECLINED)),
-                Arguments.of(CheckoutSagaStep.C1, "order.cancelled",
+                Arguments.of(CheckoutSagaStep.ORDER_CANCEL, "order.cancelled",
                         handle(p -> new ApplyOrderCancelledUseCaseHandler(p, POLICY, CLOCK)
                                 .handle(new ApplyOrderCancelledUseCase(ORDER_ID, UUID.randomUUID()))),
                         SagaStatus.CANCELLED, null));

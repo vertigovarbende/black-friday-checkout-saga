@@ -128,11 +128,11 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         requirePolicy(policy);
 
         final List<SagaStepRecord> history = List.of(
-                SagaStepRecord.succeeded(CheckoutSagaStep.T1, messageId, now),
-                SagaStepRecord.started(CheckoutSagaStep.T2, now)
+                SagaStepRecord.succeeded(CheckoutSagaStep.ORDER_CREATED, messageId, now),
+                SagaStepRecord.started(CheckoutSagaStep.STOCK_RESERVE, now)
         );
 
-        return new CheckoutSaga(orderId, customerId, totalAmount, SagaStatus.RUNNING, CheckoutSagaStep.T2, null, policy.deadlineFrom(now), 1, history, now, now, 0L);
+        return new CheckoutSaga(orderId, customerId, totalAmount, SagaStatus.RUNNING, CheckoutSagaStep.STOCK_RESERVE, null, policy.deadlineFrom(now), 1, history, now, now, 0L);
     }
 
     // ---------------------------------------------------------------- §3 ileri akış
@@ -142,12 +142,12 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.T2)) {
+        if (!isWaitingFor(CheckoutSagaStep.STOCK_RESERVE)) {
             return false;
         }
 
         completeCurrentStep(messageId, now);
-        startStep(CheckoutSagaStep.T3, now, policy);
+        startStep(CheckoutSagaStep.PAYMENT_AUTHORIZE, now, policy);
         return true;
     }
 
@@ -157,15 +157,15 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         requireReason(reason, "StockReserveFailed");
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.T2)) {
+        if (!isWaitingFor(CheckoutSagaStep.STOCK_RESERVE)) {
             return false;
         }
 
         final CancellationReason cancellation = reason.asCancellationReason()
-                .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, "T2 " + reason.name()));
+                .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, CheckoutSagaStep.STOCK_RESERVE.name() + " " + reason.name()));
 
         failCurrentStep(reason.name(), messageId, now);
-        startCompensation(CheckoutSagaStep.C1, cancellation, now, policy);
+        startCompensation(CheckoutSagaStep.ORDER_CANCEL, cancellation, now, policy);
         return true;
     }
 
@@ -174,12 +174,12 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.T3)) {
+        if (!isWaitingFor(CheckoutSagaStep.PAYMENT_AUTHORIZE)) {
             return false;
         }
 
         completeCurrentStep(messageId, now);
-        startStep(CheckoutSagaStep.T4, now, policy);
+        startStep(CheckoutSagaStep.PAYMENT_CAPTURE, now, policy);
         return true;
     }
 
@@ -189,15 +189,15 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         requireReason(reason, "PaymentAuthorizeFailed");
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.T3)) {
+        if (!isWaitingFor(CheckoutSagaStep.PAYMENT_AUTHORIZE)) {
             return false;
         }
 
         final CancellationReason cancellation = reason.asCancellationReason()
-                .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, "T3 " + reason.name()));
+                .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, CheckoutSagaStep.PAYMENT_AUTHORIZE.name() + " " + reason.name()));
 
         failCurrentStep(reason.name(), messageId, now);
-        startCompensation(CheckoutSagaStep.C2, cancellation, now, policy);
+        startCompensation(CheckoutSagaStep.STOCK_RELEASE, cancellation, now, policy);
         return true;
     }
 
@@ -206,12 +206,12 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.T4)) {
+        if (!isWaitingFor(CheckoutSagaStep.PAYMENT_CAPTURE)) {
             return false;
         }
 
         completeCurrentStep(messageId, now);
-        startStep(CheckoutSagaStep.T5, now, policy);
+        startStep(CheckoutSagaStep.ORDER_COMPLETE, now, policy);
         return true;
     }
 
@@ -220,7 +220,7 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.T5)) {
+        if (!isWaitingFor(CheckoutSagaStep.ORDER_COMPLETE)) {
             return false;
         }
 
@@ -236,12 +236,12 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.C3)) {
+        if (!isWaitingFor(CheckoutSagaStep.PAYMENT_VOID)) {
             return false;
         }
 
         completeCurrentStep(messageId, now);
-        startStep(CheckoutSagaStep.C2, now, policy);
+        startStep(CheckoutSagaStep.STOCK_RELEASE, now, policy);
         return true;
     }
 
@@ -250,12 +250,12 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.C2)) {
+        if (!isWaitingFor(CheckoutSagaStep.STOCK_RELEASE)) {
             return false;
         }
 
         completeCurrentStep(messageId, now);
-        startStep(CheckoutSagaStep.C1, now, policy);
+        startStep(CheckoutSagaStep.ORDER_CANCEL, now, policy);
         return true;
     }
 
@@ -264,7 +264,7 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         requireReply(messageId, now, policy);
 
-        if (!isWaitingFor(CheckoutSagaStep.C1)) {
+        if (!isWaitingFor(CheckoutSagaStep.ORDER_CANCEL)) {
             return false;
         }
 
@@ -288,13 +288,13 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         failCurrentStep(CancellationReason.SAGA_TIMEOUT.name(), null, now);
 
-        if (currentStep == CheckoutSagaStep.T2) {
-            startCompensation(CheckoutSagaStep.C2, CancellationReason.SAGA_TIMEOUT, now, policy);
+        if (currentStep == CheckoutSagaStep.STOCK_RESERVE) {
+            startCompensation(CheckoutSagaStep.STOCK_RELEASE, CancellationReason.SAGA_TIMEOUT, now, policy);
             return TimeoutOutcome.COMPENSATION_STARTED;
         }
 
-        if (currentStep == CheckoutSagaStep.T3) {
-            startCompensation(CheckoutSagaStep.C3, CancellationReason.SAGA_TIMEOUT, now, policy);
+        if (currentStep == CheckoutSagaStep.PAYMENT_AUTHORIZE) {
+            startCompensation(CheckoutSagaStep.PAYMENT_VOID, CancellationReason.SAGA_TIMEOUT, now, policy);
             return TimeoutOutcome.COMPENSATION_STARTED;
         }
 
@@ -319,13 +319,13 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
     public Optional<SagaCommand> pendingCommand() {
 
         return getCurrentStep().flatMap(step -> switch (step) {
-            case T1, T2 -> Optional.empty();
-            case T3 -> Optional.of(new SagaCommand.AuthorizePayment(id, customerId, totalAmount));
-            case T4 -> Optional.of(new SagaCommand.CapturePayment(id));
-            case T5 -> Optional.of(new SagaCommand.CompleteOrder(id));
-            case C1 -> Optional.of(new SagaCommand.CancelOrder(id, cancellationReason));
-            case C2 -> Optional.of(new SagaCommand.ReleaseStock(id));
-            case C3 -> Optional.of(new SagaCommand.VoidPayment(id));
+            case ORDER_CREATED, STOCK_RESERVE -> Optional.empty();
+            case PAYMENT_AUTHORIZE -> Optional.of(new SagaCommand.AuthorizePayment(id, customerId, totalAmount));
+            case PAYMENT_CAPTURE -> Optional.of(new SagaCommand.CapturePayment(id));
+            case ORDER_COMPLETE -> Optional.of(new SagaCommand.CompleteOrder(id));
+            case ORDER_CANCEL -> Optional.of(new SagaCommand.CancelOrder(id, cancellationReason));
+            case STOCK_RELEASE -> Optional.of(new SagaCommand.ReleaseStock(id));
+            case PAYMENT_VOID -> Optional.of(new SagaCommand.VoidPayment(id));
         });
 
     }

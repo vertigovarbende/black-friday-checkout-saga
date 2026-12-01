@@ -23,7 +23,7 @@ public enum SagaStatus {
         if (isFinal()) {
             return step == null;
         }
-        return step != null && step != CheckoutSagaStep.T1 && step.direction() == waitsIn;
+        return step != null && step != CheckoutSagaStep.ORDER_CREATED && step.direction() == waitsIn;
     }
 
     public boolean needsCancellationReason() {
