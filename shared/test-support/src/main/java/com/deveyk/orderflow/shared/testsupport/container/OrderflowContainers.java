@@ -35,11 +35,14 @@ public final class OrderflowContainers {
     }
 
     // Tek broker. Otomatik topic oluşturma compose'daki gibi kapalı: topic'leri servisin NewTopic'leri açar.
+    // __consumer_offsets tek partition: varsayılan 50 partition, servisin topic'leriyle birlikte açılışta broker'ı
+    // yavaşlatır, testlerdeki birkaç consumer group için gereksiz.
     public static KafkaContainer kafka() {
         return new KafkaContainer(KAFKA_IMAGE)
                 .withNetwork(NETWORK)
                 .withListener(KAFKA_INTERNAL_BOOTSTRAP)
-                .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
+                .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
+                .withEnv("KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS", "1");
     }
 
     // Sadece teslim garantisi testlerinde (07 §4.5). Connect'in kendi topic'leri tek broker için RF 1.
