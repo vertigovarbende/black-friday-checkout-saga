@@ -97,26 +97,30 @@ public class Order extends AggregateRoot<OrderId> {
         restoreVersion(version);
     }
 
-    public void complete(final Instant now) {
+    // Saga T5. Zaten COMPLETED ise false: durum değişmez, handler cevabı yine yayınlar (checkout-saga.md §5).
+    public boolean complete(final Instant now) {
 
         if (status == OrderStatus.COMPLETED) {
-            return;
+            return false;
         }
 
         transitionTo(OrderStatus.COMPLETED, now);
+        return true;
     }
 
-    public void cancel(final CancellationReason reason, final Instant now) {
+    // Saga C1. Zaten CANCELLED ise false ve ilk sebep kalır; handler cevabı yine yayınlar (checkout-saga.md §5).
+    public boolean cancel(final CancellationReason reason, final Instant now) {
         if (reason == null) {
             throw new DomainValidationException(OrderErrorCode.CANCELLATION_REASON_REQUIRED);
         }
 
         if (status == OrderStatus.CANCELLED) {
-            return;
+            return false;
         }
 
         transitionTo(OrderStatus.CANCELLED, now);
         this.cancellationReason = reason;
+        return true;
     }
 
     public Money getTotal() {

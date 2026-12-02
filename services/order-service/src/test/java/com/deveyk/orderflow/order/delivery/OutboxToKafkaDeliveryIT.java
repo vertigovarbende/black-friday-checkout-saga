@@ -2,10 +2,12 @@ package com.deveyk.orderflow.order.delivery;
 
 import com.deveyk.orderflow.order.adapter.in.web.request.PlaceOrderRequest;
 import com.deveyk.orderflow.order.application.order.port.OrderDomainEventPort;
+import com.deveyk.orderflow.order.application.order.port.OrderSavePort;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.testsupport.OrderDeliveryTestConfiguration;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.order.testsupport.builder.OrderBuilder;
+import com.deveyk.orderflow.order.testsupport.builder.OrderCompleteRequestedEventBuilder;
 import com.deveyk.orderflow.order.testsupport.builder.PlaceOrderRequestBuilder;
 import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
@@ -36,6 +38,9 @@ class OutboxToKafkaDeliveryIT extends OrderDeliveryTestConfiguration {
 
     @Autowired
     private OrderDomainEventPort orderDomainEventPort;
+
+    @Autowired
+    private OrderSavePort orderSavePort;
 
     @Autowired
     private TransactionTemplate transactionTemplate;
@@ -106,6 +111,33 @@ class OutboxToKafkaDeliveryIT extends OrderDeliveryTestConfiguration {
             assertThat(messages)
                     .extracting(message -> MessageProbe.header(message, "id"))
                     .containsExactlyElementsOf(writtenEventIds);
+        }
+    }
+
+    @Test
+    @DisplayName("Saga'nın tamamlama komutu siparişi tamamlar; order.completed Debezium ile topic'e ulaşır, key orderId")
+    void givenPendingOrderAndCompleteCommand_whenDebeziumRelaysOutbox_thenOrderCompletedOnTopic() {
+        // Given
+        final Order order = new OrderBuilder()
+                .withValidValues()
+                .build();
+        orderSavePort.create(order);
+        final String orderId = order.getId().value().toString();
+
+        try (MessageProbe probe = messageProbe(TopicNames.ORDER_COMPLETED)) {
+
+            // When
+            messagePublisher.publishEvent(TopicNames.ORDER_COMPLETE_REQUESTED, new OrderCompleteRequestedEventBuilder()
+                    .withValidValues()
+                    .withOrderId(order.getId().value())
+                    .build());
+
+            // Then
+            final ConsumerRecord<String, String> message = probe.awaitMessage(orderId);
+
+            assertThat(message.key()).isEqualTo(orderId);
+            assertThat(MessageProbe.header(message, "eventType")).isEqualTo(EventDefinitions.ORDER_COMPLETED.eventType());
+            assertThat(JsonPath.<String>read(message.value(), "$.payload.orderId")).isEqualTo(orderId);
         }
     }
 }
