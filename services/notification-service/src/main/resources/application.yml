@@ -1,6 +1,59 @@
 spring:
   application:
     name: notification-service
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
 
 server:
   port: 8085
+
+orderflow:
+  datasource:
+    primary:
+      jdbc-url: jdbc:postgresql://localhost:5432/notification_service
+      username: notification_service
+      password: notification_service
+      pool-name: notification-primary
+      maximum-pool-size: 10
+    replica:
+      jdbc-url: jdbc:postgresql://localhost:5433/notification_service
+      username: notification_service
+      password: notification_service
+      pool-name: notification-replica
+      maximum-pool-size: 10
+      read-only: true
+
+logging:
+  level:
+    root: INFO
+    com.deveyk.orderflow: INFO
+  structured:
+    json:
+      add:
+        service: ${spring.application.name}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  # /actuator/health/liveness ve /readiness: Kubernetes probe'ları için (Faz 7).
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
+  # Metriklerin tek yolu Prometheus'un scrape ettiği /actuator/prometheus; starter'ın OTLP metrik export'u kapalı.
+  otlp:
+    metrics:
+      export:
+        enabled: false
