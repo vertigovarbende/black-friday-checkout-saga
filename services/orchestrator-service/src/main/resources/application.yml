@@ -33,6 +33,11 @@ orderflow:
   saga:
     step-timeout: 30s
     max-step-attempts: 5
+    # Süresi geçmiş saga'ları tarayan görev (SagaTimeoutJob): her taramada en fazla batch-size saga.
+    timeout-job:
+      interval: 5s
+      initial-delay: 5s
+      batch-size: 100
   # orchestrator-service'in açtığı topic'ler (yedi komut, Debezium heartbeat). Compose'da 3 broker; testlerde tek
   # broker olduğu için RF ve min ISR 1.
   kafka:

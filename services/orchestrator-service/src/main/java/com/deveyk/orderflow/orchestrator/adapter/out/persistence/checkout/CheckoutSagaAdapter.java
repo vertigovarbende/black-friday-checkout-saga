@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.orchestrator.adapter.out.persistence.checkout;
 
+import com.deveyk.orderflow.orchestrator.application.checkout.model.DueCheckoutSaga;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaReadPort;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaSavePort;
 import com.deveyk.orderflow.orchestrator.domain.checkout.exception.CheckoutSagaNotFoundException;
@@ -10,10 +11,12 @@ import com.deveyk.orderflow.shared.observability.MdcKeys;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +32,14 @@ class CheckoutSagaAdapter implements CheckoutSagaReadPort, CheckoutSagaSavePort 
     public Optional<CheckoutSaga> findById(final OrderId orderId) {
         return checkoutSagaRepository.findById(orderId.value())
                 .map(entity -> CheckoutSagaEntityToDomainMapper.toDomain(entity, checkoutSagaStepRepository.findAllBySagaId(orderId.value())));
+    }
+
+    // Geçmiş okunmaz: zamanlayıcıya sadece sipariş ve korelasyon lazım, saga'yı handler yeniden okur.
+    @Override
+    public List<DueCheckoutSaga> findDue(final Instant now, final int limit) {
+        return checkoutSagaRepository.findByStepDeadlineLessThanEqualOrderByStepDeadline(now, Limit.of(limit)).stream()
+                .map(entity -> new DueCheckoutSaga(new OrderId(entity.getId()), entity.getCorrelationId()))
+                .toList();
     }
 
     // Saga ve ilk kayıtları birlikte yazılır. version null → persist (INSERT'ten önce SELECT yok); aynı sipariş ikinci

@@ -50,6 +50,11 @@ public class CheckoutSagaBuilder implements TestDataBuilder<CheckoutSaga> {
         return this;
     }
 
+    public CheckoutSagaBuilder withId(final OrderId id) {
+        this.id = id;
+        return this;
+    }
+
     public CheckoutSagaBuilder withTotalAmount(final Money totalAmount) {
         this.totalAmount = totalAmount;
         return this;

@@ -1,6 +1,7 @@
 package com.deveyk.orderflow.orchestrator.application.checkout.handler;
 
 import ch.qos.logback.classic.Level;
+import com.deveyk.orderflow.orchestrator.application.checkout.model.SagaTimeoutResult;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaCommandPort;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaReadPort;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaSavePort;
@@ -10,6 +11,7 @@ import com.deveyk.orderflow.orchestrator.domain.checkout.model.CheckoutSaga;
 import com.deveyk.orderflow.orchestrator.domain.checkout.model.CheckoutSagaStep;
 import com.deveyk.orderflow.orchestrator.domain.checkout.model.OrderId;
 import com.deveyk.orderflow.orchestrator.domain.checkout.model.SagaCommand;
+import com.deveyk.orderflow.orchestrator.domain.checkout.model.TimeoutOutcome;
 import com.deveyk.orderflow.orchestrator.testsupport.CheckoutSagaScenarios;
 import com.deveyk.orderflow.orchestrator.testsupport.OrchestratorValidTestData;
 import com.deveyk.orderflow.shared.testsupport.time.MutableClock;
@@ -59,9 +61,10 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
         clock.setTo(NOW.plusSeconds(10));
 
         // When
-        handler.handle(USE_CASE);
+        final SagaTimeoutResult result = handler.handle(USE_CASE);
 
         // Then
+        assertThat(result.outcome()).isEqualTo(TimeoutOutcome.NOT_DUE);
         Mockito.verifyNoInteractions(checkoutSagaSavePort, checkoutSagaCommandPort);
     }
 
@@ -74,9 +77,10 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
         clock.setTo(NOW.plus(STEP_TIMEOUT));
 
         // When
-        handler.handle(USE_CASE);
+        final SagaTimeoutResult result = handler.handle(USE_CASE);
 
         // Then
+        assertThat(result.outcome()).isEqualTo(TimeoutOutcome.COMPENSATION_STARTED);
         assertThat(saga.getCurrentStep()).contains(CheckoutSagaStep.PAYMENT_VOID);
         Mockito.verify(checkoutSagaSavePort).update(saga);
         Mockito.verify(checkoutSagaCommandPort).send(new SagaCommand.VoidPayment(ORDER_ID));
@@ -93,9 +97,10 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
         clock.setTo(NOW.plus(STEP_TIMEOUT));
 
         // When
-        handler.handle(USE_CASE);
+        final SagaTimeoutResult result = handler.handle(USE_CASE);
 
         // Then
+        assertThat(result.outcome()).isEqualTo(TimeoutOutcome.RETRIED);
         assertThat(saga.getStepAttempts()).isEqualTo(2);
         Mockito.verify(checkoutSagaSavePort).update(saga);
         Mockito.verify(checkoutSagaCommandPort).send(new SagaCommand.CapturePayment(ORDER_ID));
@@ -114,9 +119,10 @@ class ApplySagaTimeoutUseCaseHandlerTest extends OrderflowUnitTest {
         clock.setTo(saga.getStepDeadline().orElseThrow());
 
         // When
-        handler.handle(USE_CASE);
+        final SagaTimeoutResult result = handler.handle(USE_CASE);
 
         // Then
+        assertThat(result.outcome()).isEqualTo(TimeoutOutcome.STUCK);
         assertThat(saga.getStepDeadline()).isEmpty();
         Mockito.verify(checkoutSagaSavePort).update(saga);
         Mockito.verifyNoInteractions(checkoutSagaCommandPort);

@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.orchestrator.adapter.out.persistence.checkout;
 
+import com.deveyk.orderflow.orchestrator.application.checkout.model.DueCheckoutSaga;
 import com.deveyk.orderflow.orchestrator.domain.checkout.model.CancellationReason;
 import com.deveyk.orderflow.orchestrator.domain.checkout.model.CheckoutSaga;
 import com.deveyk.orderflow.orchestrator.domain.checkout.model.CheckoutSagaStep;
@@ -12,6 +13,7 @@ import com.deveyk.orderflow.orchestrator.domain.checkout.model.TimeoutOutcome;
 import com.deveyk.orderflow.orchestrator.testsupport.CheckoutSagaScenarios;
 import com.deveyk.orderflow.orchestrator.testsupport.OrchestratorTestContainerConfiguration;
 import com.deveyk.orderflow.orchestrator.testsupport.OrchestratorValidTestData;
+import com.deveyk.orderflow.orchestrator.testsupport.builder.CheckoutSagaBuilder;
 import com.deveyk.orderflow.shared.observability.MdcKeys;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Named;
@@ -178,6 +180,31 @@ class CheckoutSagaAdapterIT extends OrchestratorTestContainerConfiguration {
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> checkoutSagaAdapter.update(stale)))
                 .isInstanceOf(OptimisticLockingFailureException.class);
         assertThat(checkoutSagaAdapter.findById(ORDER_ID).orElseThrow().getHistory()).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("findDue süresi dolmuş saga'ları en eski süre önce, limit kadar döner; süresi olmayan ve dolmamış saga gelmez")
+    void givenSagasWithDifferentDeadlines_whenFindDue_thenOnlyDueOldestFirst() {
+        // Given
+        final OrderId older = new OrderId(UUID.randomUUID());
+        final OrderId newer = new OrderId(UUID.randomUUID());
+        checkoutSagaAdapter.create(sagaWithDeadline(newer, NOW));
+        checkoutSagaAdapter.create(sagaWithDeadline(older, NOW.minusSeconds(10)));
+        checkoutSagaAdapter.create(sagaWithDeadline(new OrderId(UUID.randomUUID()), Instant.now().plusSeconds(3600)));
+        checkoutSagaAdapter.create(CheckoutSagaScenarios.completed());
+
+        // When
+        final List<DueCheckoutSaga> due = checkoutSagaAdapter.findDue(Instant.now(), 10);
+        final List<DueCheckoutSaga> first = checkoutSagaAdapter.findDue(Instant.now(), 1);
+
+        // Then
+        assertThat(due).extracting(DueCheckoutSaga::orderId).containsExactly(older, newer);
+        assertThat(first).extracting(DueCheckoutSaga::orderId).containsExactly(older);
+        assertThat(due).extracting(DueCheckoutSaga::correlationId).containsOnlyNulls();
+    }
+
+    private static CheckoutSaga sagaWithDeadline(final OrderId orderId, final Instant deadline) {
+        return new CheckoutSagaBuilder().withValidValues().withId(orderId).withStepDeadline(deadline).build();
     }
 
     // CheckoutSagaScenarios'un getirebildiği bütün durumlar; hepsi aynı siparişin saga'sı (her test DB'yi temizler).

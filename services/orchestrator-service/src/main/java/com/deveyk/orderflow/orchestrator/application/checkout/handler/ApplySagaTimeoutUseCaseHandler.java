@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.orchestrator.application.checkout.handler;
 
+import com.deveyk.orderflow.orchestrator.application.checkout.model.SagaTimeoutResult;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaCommandPort;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaReadPort;
 import com.deveyk.orderflow.orchestrator.application.checkout.port.CheckoutSagaSavePort;
@@ -19,7 +20,7 @@ import java.time.Clock;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class ApplySagaTimeoutUseCaseHandler implements UseCaseHandler<CheckoutSaga, ApplySagaTimeoutUseCase> {
+public class ApplySagaTimeoutUseCaseHandler implements UseCaseHandler<SagaTimeoutResult, ApplySagaTimeoutUseCase> {
 
     private final CheckoutSagaReadPort checkoutSagaReadPort;
     private final CheckoutSagaSavePort checkoutSagaSavePort;
@@ -30,7 +31,7 @@ public class ApplySagaTimeoutUseCaseHandler implements UseCaseHandler<CheckoutSa
     // Her saga kendi transaction'ında: saga, geçmiş ve komutun outbox kaydı birlikte commit edilir.
     @Override
     @Transactional
-    public CheckoutSaga handle(final ApplySagaTimeoutUseCase useCase) {
+    public SagaTimeoutResult handle(final ApplySagaTimeoutUseCase useCase) {
 
         final CheckoutSaga saga = checkoutSagaReadPort.findById(useCase.orderId())
                 .orElseThrow(() -> new CheckoutSagaNotFoundException(useCase.orderId()));
@@ -41,19 +42,19 @@ public class ApplySagaTimeoutUseCaseHandler implements UseCaseHandler<CheckoutSa
 
         // Zamanlayıcı seçtikten sonra cevap geldi ya da saga bitti
         if (outcome == TimeoutOutcome.NOT_DUE) {
-            return saga;
+            return new SagaTimeoutResult(saga, outcome);
         }
 
         checkoutSagaSavePort.update(saga);
 
         if (outcome == TimeoutOutcome.STUCK) {
             log.error("Checkout saga stuck, step will not be sent again orderId={} step={} attempts={}", saga.getId().value(), timedOutStep, attempts);
-            return saga;
+            return new SagaTimeoutResult(saga, outcome);
         }
 
         saga.pendingCommand().ifPresent(checkoutSagaCommandPort::send);
         log.warn("Checkout saga step timed out orderId={} step={} attempts={} outcome={} nextStep={}", saga.getId().value(),
                 timedOutStep, attempts, outcome, saga.getCurrentStep().map(Enum::name).orElse("-"));
-        return saga;
+        return new SagaTimeoutResult(saga, outcome);
     }
 }
