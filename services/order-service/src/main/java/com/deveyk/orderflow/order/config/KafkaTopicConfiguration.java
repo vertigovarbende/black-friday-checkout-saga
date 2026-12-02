@@ -7,7 +7,8 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// Topic'i event'i üreten, DLT'yi tüketen servis açar (event-catalog.md §4). product.changed'i product-service açar.
+// Topic'i event'i üreten, DLT'yi tüketen servis açar (event-catalog.md §4). product.changed'i product-service,
+// order.complete.requested ve order.cancel.requested'ı orchestrator-service açar.
 @Configuration(proxyBeanMethods = false)
 public class KafkaTopicConfiguration {
 
@@ -17,6 +18,16 @@ public class KafkaTopicConfiguration {
     @Bean
     public NewTopic orderCreatedTopic(final KafkaTopicProperties properties) {
         return properties.newTopic(TopicNames.ORDER_CREATED);
+    }
+
+    @Bean
+    public NewTopic orderCompletedTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.ORDER_COMPLETED);
+    }
+
+    @Bean
+    public NewTopic orderCancelledTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.ORDER_CANCELLED);
     }
 
     // Connector'ın heartbeat kayıtları (local-development.md §4.3): publication'ı açan servis bunu da açar.
@@ -29,5 +40,17 @@ public class KafkaTopicConfiguration {
     public NewTopic productChangedDeadLetterTopic(final KafkaTopicProperties properties,
                                                   final KafkaProperties kafkaProperties) {
         return properties.newTopic(TopicNames.deadLetter(TopicNames.PRODUCT_CHANGED, kafkaProperties.getConsumer().getGroupId()));
+    }
+
+    @Bean
+    public NewTopic orderCompleteRequestedDeadLetterTopic(final KafkaTopicProperties properties,
+                                                          final KafkaProperties kafkaProperties) {
+        return properties.newTopic(TopicNames.deadLetter(TopicNames.ORDER_COMPLETE_REQUESTED, kafkaProperties.getConsumer().getGroupId()));
+    }
+
+    @Bean
+    public NewTopic orderCancelRequestedDeadLetterTopic(final KafkaTopicProperties properties,
+                                                        final KafkaProperties kafkaProperties) {
+        return properties.newTopic(TopicNames.deadLetter(TopicNames.ORDER_CANCEL_REQUESTED, kafkaProperties.getConsumer().getGroupId()));
     }
 }
