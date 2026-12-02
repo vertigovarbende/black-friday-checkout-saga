@@ -256,8 +256,8 @@ services:
       - "3000:3000"
 
   # ------------------------------------------------------------------ apps
-  # Jar'lar host'ta üretilir: mvn -pl services/order-service,services/product-service,services/payment-service,services/orchestrator-service -am package -DskipTests
-  # IDE'den aynı servisi çalıştırırken onu burada açma: ikisi de aynı portu kullanır (8081, 8082, 8084, 8087).
+  # Jar'lar host'ta üretilir: mvn -pl services/order-service,services/product-service,services/payment-service,services/orchestrator-service,services/notification-service -am package -DskipTests
+  # IDE'den aynı servisi çalıştırırken onu burada açma: ikisi de aynı portu kullanır (8081, 8082, 8084, 8085, 8087).
 
   order-service:
     build:
@@ -363,6 +363,26 @@ services:
       orderflow.logs: "true"
     ports:
       - "8087:8087"
+
+  # Event üretmez: outbox, connector ve topic'i yok (adım 7a). Sipariş event'lerini dinlemesi adım 7b'de.
+  notification-service:
+    build:
+      context: ../../services/notification-service
+    image: orderflow/notification-service:local
+    profiles: [apps]
+    restart: unless-stopped
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: compose
+    mem_limit: 768m
+    labels:
+      orderflow.logs: "true"
+    ports:
+      - "8085:8085"
 
 volumes:
   postgres-primary-data:
