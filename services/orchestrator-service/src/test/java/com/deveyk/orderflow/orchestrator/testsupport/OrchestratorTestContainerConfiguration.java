@@ -48,6 +48,8 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
         registry.add("orderflow.kafka.topics.replication-factor", () -> "1");   // Tek broker: topic'ler RF 1 ile açılır.
         registry.add("orderflow.kafka.topics.min-insync-replicas", () -> "1");
         registry.add("management.tracing.export.otlp.enabled", () -> "false");
+        // Test verisindeki saga'ların süresi gerçek saate göre çoktan dolmuş: görev kendiliğinden çalışmaz, IT çağırır.
+        registry.add("orderflow.saga.timeout-job.initial-delay", () -> "24h");
     }
 
     @Autowired
@@ -60,8 +62,6 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
         databaseCleaner.clean();
     }
 
-    // Grup oturmadan gönderilen mesaj, testin kendi bekleme süresini yer ve hata başka bir testte görünür. Bütün
-    // listener'lar partition'larını alana kadar beklenir; context ayaktaysa hemen geçer.
     @BeforeEach
     void awaitListenerAssignment(@Autowired final KafkaListenerEndpointRegistry registry) {
         Awaitility.await("all Kafka listeners have partitions assigned")

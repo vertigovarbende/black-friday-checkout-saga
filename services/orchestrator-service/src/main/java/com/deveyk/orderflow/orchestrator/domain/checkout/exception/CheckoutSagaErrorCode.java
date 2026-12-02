@@ -139,6 +139,11 @@ public enum CheckoutSagaErrorCode implements ErrorCode {
             "ORC_026",
             "LINE_UNIT_PRICE_REQUIRED",
             "Unit price of the checkout line is required"
+    ),
+    DUE_SAGA_LIMIT_MUST_BE_POSITIVE(
+            "ORC_027",
+            "DUE_SAGA_LIMIT_MUST_BE_POSITIVE",
+            "Limit of due checkout sagas must be at least 1: {0}"
     );
 
     private final String code;
