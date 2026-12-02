@@ -3,12 +3,14 @@ package com.deveyk.orderflow.orchestrator.testsupport;
 import com.deveyk.orderflow.shared.testsupport.LogTrackerConfiguration;
 import com.deveyk.orderflow.shared.testsupport.container.OrderflowContainers;
 import com.deveyk.orderflow.shared.testsupport.messaging.MessagePublisher;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.kafka.KafkaContainer;
@@ -16,13 +18,17 @@ import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
 import java.util.List;
 
-// REST API yok: MockMvc yerine sadece DB ve Kafka. messagePublisher cevap listener'larının testleri için (5b-2).
+// REST API yok: MockMvc yerine sadece DB ve Kafka. messagePublisher dinlenen topic'lere mesaj gönderir.
 @SpringBootTest
 @AutoConfigureTracing
-@Import(OrchestratorDatabaseCleaner.class)
+@Import({OrchestratorDatabaseCleaner.class, OrchestratorTestTopicConfiguration.class})
 public abstract class OrchestratorTestContainerConfiguration extends LogTrackerConfiguration {
+
+    // Soğuk broker'da on listener'ın (30 consumer) gruba girmesi dakikalar sürebilir; sadece ilk test bekler.
+    private static final Duration LISTENER_ASSIGNMENT_TIMEOUT = Duration.ofMinutes(5);
 
     protected static final PostgreSQLContainer POSTGRES = OrderflowContainers.postgres("orchestrator_service");
     protected static final KafkaContainer KAFKA = OrderflowContainers.kafka();
@@ -52,6 +58,16 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
     @BeforeEach
     void cleanDatabase() {
         databaseCleaner.clean();
+    }
+
+    // Grup oturmadan gönderilen mesaj, testin kendi bekleme süresini yer ve hata başka bir testte görünür. Bütün
+    // listener'lar partition'larını alana kadar beklenir; context ayaktaysa hemen geçer.
+    @BeforeEach
+    void awaitListenerAssignment(@Autowired final KafkaListenerEndpointRegistry registry) {
+        Awaitility.await("all Kafka listeners have partitions assigned")
+                .atMost(LISTENER_ASSIGNMENT_TIMEOUT)
+                .until(() -> registry.getListenerContainers().stream()
+                        .allMatch(container -> container.getAssignedPartitions() != null && !container.getAssignedPartitions().isEmpty()));
     }
 
     @BeforeEach
