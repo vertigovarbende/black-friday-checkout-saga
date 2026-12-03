@@ -36,8 +36,25 @@
             <artifactId>shared-observability</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.deveyk.orderflow</groupId>
+            <artifactId>shared-messaging</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.deveyk.orderflow</groupId>
+            <artifactId>shared-inbox</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.deveyk.orderflow</groupId>
+            <artifactId>shared-kafka</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- DLT topic'leri (KafkaAdmin + NewTopic) ve listener'lar. Servis event üretmez: outbox ve connector yok. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
         <!-- Gözlem (08 §15): health + /actuator/prometheus, Micrometer Tracing + OpenTelemetry + OTLP export -->
         <dependency>

@@ -2,7 +2,9 @@ package com.deveyk.orderflow.notification.testsupport;
 
 import com.deveyk.orderflow.shared.testsupport.LogTrackerConfiguration;
 import com.deveyk.orderflow.shared.testsupport.container.OrderflowContainers;
+import com.deveyk.orderflow.shared.testsupport.messaging.MessagePublisher;
 import com.deveyk.orderflow.shared.testsupport.web.OrderflowMockMvc;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
@@ -12,21 +14,24 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 
-// Adım 7a: sadece Postgres. Listener'lar gelince (7b) Kafka da açılır.
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTracing
-@Import(NotificationDatabaseCleaner.class)
+@Import({NotificationDatabaseCleaner.class, NotificationTestTopicConfiguration.class})
 public abstract class NotificationTestContainerConfiguration extends LogTrackerConfiguration {
 
     protected static final PostgreSQLContainer POSTGRES = OrderflowContainers.postgres("notification_service");
+    protected static final KafkaContainer KAFKA = OrderflowContainers.kafka();
 
     static {
-        POSTGRES.start();
+        Startables.deepStart(POSTGRES, KAFKA).join();
     }
 
     // Primary ve replica aynı container'a bağlanır; gerçek yönlendirme shared-datasource-routing'in IT'lerinde test edilir.
@@ -39,6 +44,9 @@ public abstract class NotificationTestContainerConfiguration extends LogTrackerC
             registry.add("orderflow.datasource." + pool + ".password", POSTGRES::getPassword);
         }
 
+        registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("orderflow.kafka.topics.replication-factor", () -> "1");   // Tek broker: topic'ler RF 1 ile açılır.
+        registry.add("orderflow.kafka.topics.min-insync-replicas", () -> "1");
         registry.add("management.tracing.export.otlp.enabled", () -> "false");
     }
 
@@ -46,6 +54,8 @@ public abstract class NotificationTestContainerConfiguration extends LogTrackerC
     private NotificationDatabaseCleaner databaseCleaner;
 
     protected OrderflowMockMvc orderflowMockMvc;
+
+    protected MessagePublisher messagePublisher;
 
     @BeforeEach
     void cleanDatabase() {
@@ -55,5 +65,15 @@ public abstract class NotificationTestContainerConfiguration extends LogTrackerC
     @BeforeEach
     void setUpOrderflowMockMvc(@Autowired final MockMvc mockMvc) {
         orderflowMockMvc = new OrderflowMockMvc(mockMvc);
+    }
+
+    @BeforeEach
+    void setUpMessagePublisher(@Autowired final JsonMapper jsonMapper) {
+        messagePublisher = MessagePublisher.on(KAFKA.getBootstrapServers(), jsonMapper);
+    }
+
+    @AfterEach
+    void closeMessagePublisher() {
+        messagePublisher.close();
     }
 }
