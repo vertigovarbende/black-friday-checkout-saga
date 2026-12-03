@@ -11,6 +11,6 @@ public class NotificationDatabaseCleaner {
     }
 
     public void clean() {
-        jdbcTemplate.execute("TRUNCATE TABLE notifications");
+        jdbcTemplate.execute("TRUNCATE TABLE notifications, inbox_event");
     }
 }

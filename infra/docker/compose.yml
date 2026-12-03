@@ -364,7 +364,7 @@ services:
     ports:
       - "8087:8087"
 
-  # Event üretmez: outbox, connector ve topic'i yok (adım 7a). Sipariş event'lerini dinlemesi adım 7b'de.
+  # Event üretmez: outbox ve connector'ı yok. order.completed / order.cancelled'ı dinler, iki DLT'yi açılışta açar.
   notification-service:
     build:
       context: ../../services/notification-service
@@ -375,6 +375,12 @@ services:
       postgres-primary:
         condition: service_healthy
       postgres-replica:
+        condition: service_healthy
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
