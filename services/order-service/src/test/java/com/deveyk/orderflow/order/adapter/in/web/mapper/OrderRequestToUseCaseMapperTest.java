@@ -3,6 +3,7 @@ package com.deveyk.orderflow.order.adapter.in.web.mapper;
 import com.deveyk.orderflow.order.adapter.in.web.request.PlaceOrderRequest;
 import com.deveyk.orderflow.order.application.order.usecase.GetOrderUseCase;
 import com.deveyk.orderflow.order.application.order.usecase.PlaceOrderUseCase;
+import com.deveyk.orderflow.order.application.order.usecase.RequestOrderCancellationUseCase;
 import com.deveyk.orderflow.order.domain.order.model.OrderId;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.order.testsupport.builder.PlaceOrderRequestBuilder;
@@ -49,5 +50,18 @@ class OrderRequestToUseCaseMapperTest {
 
         // Then
         assertThat(useCase).isEqualTo(new GetOrderUseCase(new OrderId(orderId), OrderValidTestData.Customer.CUSTOMER_ID));
+    }
+
+    @Test
+    @DisplayName("İptal isteği use case'e çevrilir: X-User-Id müşteri olur")
+    void givenUserAndOrderId_whenToRequestOrderCancellationUseCase_thenMapped() {
+        // Given
+        final UUID orderId = OrderId.newId().value();
+
+        // When
+        final RequestOrderCancellationUseCase useCase = OrderRequestToUseCaseMapper.toRequestOrderCancellationUseCase(USER_ID, orderId);
+
+        // Then
+        assertThat(useCase).isEqualTo(new RequestOrderCancellationUseCase(new OrderId(orderId), OrderValidTestData.Customer.CUSTOMER_ID));
     }
 }

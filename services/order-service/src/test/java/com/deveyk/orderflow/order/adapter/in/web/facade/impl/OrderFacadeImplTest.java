@@ -5,6 +5,7 @@ import com.deveyk.orderflow.order.adapter.in.web.response.OrderResponse;
 import com.deveyk.orderflow.order.adapter.in.web.response.PlaceOrderResponse;
 import com.deveyk.orderflow.order.application.order.usecase.GetOrderUseCase;
 import com.deveyk.orderflow.order.application.order.usecase.PlaceOrderUseCase;
+import com.deveyk.orderflow.order.application.order.usecase.RequestOrderCancellationUseCase;
 import com.deveyk.orderflow.order.domain.order.exception.OrderNotFoundException;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderId;
@@ -35,11 +36,14 @@ class OrderFacadeImplTest extends OrderflowUnitTest {
     @Mock
     private UseCaseHandler<Order, GetOrderUseCase> getOrderUseCaseHandler;
 
+    @Mock
+    private UseCaseHandler<Order, RequestOrderCancellationUseCase> requestOrderCancellationUseCaseHandler;
+
     private OrderFacadeImpl facade;
 
     @BeforeEach
     void setUpFacade() {
-        facade = new OrderFacadeImpl(placeOrderUseCaseHandler, getOrderUseCaseHandler);
+        facade = new OrderFacadeImpl(placeOrderUseCaseHandler, getOrderUseCaseHandler, requestOrderCancellationUseCaseHandler);
     }
 
     @Test
@@ -98,6 +102,21 @@ class OrderFacadeImplTest extends OrderflowUnitTest {
         // Verify
         Mockito.verify(getOrderUseCaseHandler, Mockito.times(1)).handle(expectedUseCase);
         Mockito.verifyNoInteractions(placeOrderUseCaseHandler);
+    }
+
+    @Test
+    @DisplayName("İptal isteği use case'e çevrilip handler'a bir kez verilir")
+    void givenOrderId_whenRequestCancellation_thenHandlerCalled() {
+        // Given
+        final OrderId orderId = OrderId.newId();
+        final RequestOrderCancellationUseCase expectedUseCase = new RequestOrderCancellationUseCase(orderId, OrderValidTestData.Customer.CUSTOMER_ID);
+
+        // When
+        facade.requestCancellation(USER_ID, orderId.value());
+
+        // Verify
+        Mockito.verify(requestOrderCancellationUseCaseHandler, Mockito.times(1)).handle(expectedUseCase);
+        Mockito.verifyNoInteractions(placeOrderUseCaseHandler, getOrderUseCaseHandler);
     }
 
     @Test

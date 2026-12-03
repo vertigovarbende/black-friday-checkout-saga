@@ -11,4 +11,6 @@ public interface OrderFacade {
     PlaceOrderResponse placeOrder(UUID userId, PlaceOrderRequest request);
 
     OrderResponse getOrder(UUID userId, UUID orderId);
+
+    void requestCancellation(UUID userId, UUID orderId);
 }

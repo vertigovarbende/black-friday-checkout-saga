@@ -32,6 +32,13 @@ public final class OrderflowMockMvcRequestBuilders {
                 .header(OrderflowHeaders.USER_ID, userId.toString());
     }
 
+    // Gövdesiz komut (POST /api/v1/orders/{orderId}/cancel gibi).
+    public static MockHttpServletRequestBuilder post(final String endpoint, final UUID userId) {
+        return MockMvcRequestBuilders.post(endpoint)
+                .header(OrderflowHeaders.USER_ID, userId.toString())
+                .accept(MediaType.APPLICATION_JSON);
+    }
+
     // Header'sız ya da elle verilen header'la istek; header kontrollerinin testleri için.
     public static MockHttpServletRequestBuilder post(final String endpoint, final Object body) {
         return MockMvcRequestBuilders.post(endpoint)
