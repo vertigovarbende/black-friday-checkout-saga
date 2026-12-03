@@ -25,6 +25,7 @@ final class CheckoutSagaEntityToDomainMapper {
                 .cancellationReason(entity.getCancellationReason())
                 .stepDeadline(entity.getStepDeadline())
                 .stepAttempts(entity.getStepAttempts())
+                .cancelRequested(entity.isCancelRequested())
                 .history(steps.stream().map(CheckoutSagaEntityToDomainMapper::toRecord).toList())
                 .startedAt(entity.getStartedAt())
                 .lastModifiedAt(entity.getLastModifiedAt())

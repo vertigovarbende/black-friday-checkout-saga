@@ -59,6 +59,9 @@ class CheckoutSagaEntity extends BaseEntity {
     @Column(name = "step_attempts", nullable = false)
     private int stepAttempts;
 
+    @Column(name = "cancel_requested", nullable = false)
+    private boolean cancelRequested;
+
     // Domain'de yok: order.created'ın korelasyonu, oluştururken MDC'den alınır.
     @Column(name = "correlation_id", length = 128, updatable = false)
     private String correlationId;
@@ -80,6 +83,7 @@ class CheckoutSagaEntity extends BaseEntity {
                                final CancellationReason cancellationReason,
                                final Instant stepDeadline,
                                final int stepAttempts,
+                               final boolean cancelRequested,
                                final String correlationId,
                                final Instant startedAt,
                                final Instant lastModifiedAt) {
@@ -92,6 +96,7 @@ class CheckoutSagaEntity extends BaseEntity {
         this.cancellationReason = cancellationReason;
         this.stepDeadline = stepDeadline;
         this.stepAttempts = stepAttempts;
+        this.cancelRequested = cancelRequested;
         this.correlationId = correlationId;
         this.startedAt = startedAt;
         this.lastModifiedAt = lastModifiedAt;
@@ -103,12 +108,14 @@ class CheckoutSagaEntity extends BaseEntity {
                     final CancellationReason cancellationReason,
                     final Instant stepDeadline,
                     final int stepAttempts,
+                    final boolean cancelRequested,
                     final Instant lastModifiedAt) {
         this.status = status;
         this.currentStep = currentStep;
         this.cancellationReason = cancellationReason;
         this.stepDeadline = stepDeadline;
         this.stepAttempts = stepAttempts;
+        this.cancelRequested = cancelRequested;
         this.lastModifiedAt = lastModifiedAt;
     }
 }

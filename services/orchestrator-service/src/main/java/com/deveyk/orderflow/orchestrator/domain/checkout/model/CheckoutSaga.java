@@ -34,6 +34,7 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
     @Getter(AccessLevel.NONE)
     private Instant stepDeadline;                   // son durumlarda ve takılmış saga'da null
     private int stepAttempts;                       // yoldaki komutun kaçıncı gönderimi
+    private boolean cancelRequested;                // müşteri iptal istedi (§4): T2 / T3'te yoldaki cevap bekleniyor
     @Getter(AccessLevel.NONE)
     private final List<SagaStepRecord> history;     // sadece ekleme
     private final Instant startedAt;
@@ -48,6 +49,7 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
                          final CancellationReason cancellationReason,
                          final Instant stepDeadline,
                          final int stepAttempts,
+                         final boolean cancelRequested,
                          final List<SagaStepRecord> history,
                          final Instant startedAt,
                          final Instant lastModifiedAt,
@@ -93,6 +95,11 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
             throw new DomainValidationException(CheckoutSagaErrorCode.STEP_ATTEMPTS_NEGATIVE, String.valueOf(stepAttempts));
         }
 
+        // Kabul edilmiş istek saga'yı ya geri alınabilir adımda bekletir ya da telafiye götürür; tamamlanamaz.
+        if (cancelRequested && !(status.needsCancellationReason() || (status == SagaStatus.RUNNING && isCancellableStep(currentStep)))) {
+            throw new DomainValidationException(CheckoutSagaErrorCode.CANCEL_REQUEST_NOT_ALLOWED, status.name(), currentStep == null ? "-" : currentStep.name());
+        }
+
         if (history == null || history.isEmpty() || history.stream().anyMatch(Objects::isNull)) {
             throw new DomainValidationException(CheckoutSagaErrorCode.HISTORY_REQUIRED);
         }
@@ -109,6 +116,7 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         this.cancellationReason = cancellationReason;
         this.stepDeadline = stepDeadline;
         this.stepAttempts = stepAttempts;
+        this.cancelRequested = cancelRequested;
         this.history = new ArrayList<>(history);
         this.startedAt = startedAt;
         this.lastModifiedAt = lastModifiedAt;
@@ -132,12 +140,12 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
                 SagaStepRecord.started(CheckoutSagaStep.STOCK_RESERVE, now)
         );
 
-        return new CheckoutSaga(orderId, customerId, totalAmount, SagaStatus.RUNNING, CheckoutSagaStep.STOCK_RESERVE, null, policy.deadlineFrom(now), 1, history, now, now, 0L);
+        return new CheckoutSaga(orderId, customerId, totalAmount, SagaStatus.RUNNING, CheckoutSagaStep.STOCK_RESERVE, null, policy.deadlineFrom(now), 1, false, history, now, now, 0L);
     }
 
     // ---------------------------------------------------------------- §3 ileri akış
 
-    // RUNNING T2 + stock.reserved → RUNNING T3 (payment.authorize.requested)
+    // RUNNING T2 + stock.reserved → RUNNING T3 (payment.authorize.requested); iptal istendiyse → C2 (§4)
     public boolean onStockReserved(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
 
         requireReply(messageId, now, policy);
@@ -147,11 +155,18 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         }
 
         completeCurrentStep(messageId, now);
-        startStep(CheckoutSagaStep.PAYMENT_AUTHORIZE, now, policy);
+
+        if (cancelRequested) {
+            startCompensation(CheckoutSagaStep.STOCK_RELEASE, CancellationReason.CUSTOMER_REQUESTED, now, policy);
+        } else {
+            startStep(CheckoutSagaStep.PAYMENT_AUTHORIZE, now, policy);
+        }
+
         return true;
     }
 
-    // RUNNING T2 + stock.reserve.failed → COMPENSATING C1 (order.cancel.requested); ret sebebi iptal sebebi olur
+    // RUNNING T2 + stock.reserve.failed → COMPENSATING C1 (order.cancel.requested); ret sebebi iptal sebebi olur,
+    // iptal istendiyse CUSTOMER_REQUESTED (§4)
     public boolean onStockReserveFailed(final StockRejectionReason reason, final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
 
         requireReason(reason, "StockReserveFailed");
@@ -165,11 +180,11 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
                 .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, CheckoutSagaStep.STOCK_RESERVE.name() + " " + reason.name()));
 
         failCurrentStep(reason.name(), messageId, now);
-        startCompensation(CheckoutSagaStep.ORDER_CANCEL, cancellation, now, policy);
+        startCompensation(CheckoutSagaStep.ORDER_CANCEL, requestedOr(cancellation), now, policy);
         return true;
     }
 
-    // RUNNING T3 + payment.authorized → RUNNING T4 (payment.capture.requested)
+    // RUNNING T3 + payment.authorized → RUNNING T4 (payment.capture.requested); iptal istendiyse → C3 (§4)
     public boolean onPaymentAuthorized(final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
 
         requireReply(messageId, now, policy);
@@ -179,11 +194,18 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         }
 
         completeCurrentStep(messageId, now);
-        startStep(CheckoutSagaStep.PAYMENT_CAPTURE, now, policy);
+
+        if (cancelRequested) {
+            startCompensation(CheckoutSagaStep.PAYMENT_VOID, CancellationReason.CUSTOMER_REQUESTED, now, policy);
+        } else {
+            startStep(CheckoutSagaStep.PAYMENT_CAPTURE, now, policy);
+        }
+
         return true;
     }
 
-    // RUNNING T3 + payment.authorize.failed → COMPENSATING C2 (stock.release.requested), sebep PAYMENT_DECLINED
+    // RUNNING T3 + payment.authorize.failed → COMPENSATING C2 (stock.release.requested), sebep PAYMENT_DECLINED;
+    // iptal istendiyse CUSTOMER_REQUESTED (§4)
     public boolean onPaymentAuthorizeFailed(final PaymentDeclineReason reason, final UUID messageId, final Instant now, final SagaTimeoutPolicy policy) {
 
         requireReason(reason, "PaymentAuthorizeFailed");
@@ -197,7 +219,7 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
                 .orElseThrow(() -> new InvalidSagaStateException(id, status, currentStep, CheckoutSagaStep.PAYMENT_AUTHORIZE.name() + " " + reason.name()));
 
         failCurrentStep(reason.name(), messageId, now);
-        startCompensation(CheckoutSagaStep.STOCK_RELEASE, cancellation, now, policy);
+        startCompensation(CheckoutSagaStep.STOCK_RELEASE, requestedOr(cancellation), now, policy);
         return true;
     }
 
@@ -273,6 +295,34 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         return true;
     }
 
+    // ---------------------------------------------------------------- §4 müşterinin iptal isteği
+
+    // T2 / T3: işaret konur, yoldaki cevap beklenir; telafiyi cevap başlatır. T4 / T5: capture komutu gönderildi, ret.
+    // COMPLETED: ret. Telafide, iptalde ya da işaret zaten varsa (çift tıklama) yok sayılır. Kabul ve ret geçmişe
+    // CANCEL_REQUEST kaydıyla yazılır; yok sayılan yazılmaz.
+    public CancelRequestOutcome onCancelRequested(final UUID messageId, final Instant now) {
+
+        requireMessageId(messageId);
+        requireNow(now);
+
+        if (status == SagaStatus.COMPLETED) {
+            return rejectCancelRequest(CancelRequestOutcome.REJECTED_ALREADY_COMPLETED, messageId, now);
+        }
+
+        if (status != SagaStatus.RUNNING || cancelRequested) {
+            return CancelRequestOutcome.IGNORED;
+        }
+
+        if (!isCancellableStep(currentStep)) {
+            return rejectCancelRequest(CancelRequestOutcome.REJECTED_ALREADY_CAPTURED, messageId, now);
+        }
+
+        this.cancelRequested = true;
+        this.lastModifiedAt = now;
+        append(SagaStepRecord.succeeded(CheckoutSagaStep.CANCEL_REQUEST, messageId, now));
+        return CancelRequestOutcome.ACCEPTED;
+    }
+
     // ---------------------------------------------------------------- §6 timeout
 
     // T2 → C2 ve T3 → C3 (geri alınabilir adımlar telafiye döner); diğer adımların komutu yeniden gönderilir, deneme
@@ -288,13 +338,14 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
 
         failCurrentStep(CancellationReason.SAGA_TIMEOUT.name(), null, now);
 
+        // İptal istendiyse sebep CUSTOMER_REQUESTED: istek timeout'tan önce geldi, ilk sebep kalır (§4).
         if (currentStep == CheckoutSagaStep.STOCK_RESERVE) {
-            startCompensation(CheckoutSagaStep.STOCK_RELEASE, CancellationReason.SAGA_TIMEOUT, now, policy);
+            startCompensation(CheckoutSagaStep.STOCK_RELEASE, requestedOr(CancellationReason.SAGA_TIMEOUT), now, policy);
             return TimeoutOutcome.COMPENSATION_STARTED;
         }
 
         if (currentStep == CheckoutSagaStep.PAYMENT_AUTHORIZE) {
-            startCompensation(CheckoutSagaStep.PAYMENT_VOID, CancellationReason.SAGA_TIMEOUT, now, policy);
+            startCompensation(CheckoutSagaStep.PAYMENT_VOID, requestedOr(CancellationReason.SAGA_TIMEOUT), now, policy);
             return TimeoutOutcome.COMPENSATION_STARTED;
         }
 
@@ -319,7 +370,7 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
     public Optional<SagaCommand> pendingCommand() {
 
         return getCurrentStep().flatMap(step -> switch (step) {
-            case ORDER_CREATED, STOCK_RESERVE -> Optional.empty();
+            case ORDER_CREATED, STOCK_RESERVE, CANCEL_REQUEST -> Optional.empty();
             case PAYMENT_AUTHORIZE -> Optional.of(new SagaCommand.AuthorizePayment(id, customerId, totalAmount));
             case PAYMENT_CAPTURE -> Optional.of(new SagaCommand.CapturePayment(id));
             case ORDER_COMPLETE -> Optional.of(new SagaCommand.CompleteOrder(id));
@@ -380,6 +431,22 @@ public class CheckoutSaga extends AggregateRoot<OrderId> {
         this.lastModifiedAt = now;
 
         append(SagaStepRecord.started(step, now));
+    }
+
+    private CancelRequestOutcome rejectCancelRequest(final CancelRequestOutcome outcome, final UUID messageId, final Instant now) {
+        append(SagaStepRecord.failed(CheckoutSagaStep.CANCEL_REQUEST, messageId, outcome.rejectionReason().orElseThrow().name(), now));
+        this.lastModifiedAt = now;
+        return outcome;
+    }
+
+    // Müşteri iptal istediyse telafinin sebebi odur (§4).
+    private CancellationReason requestedOr(final CancellationReason reason) {
+        return cancelRequested ? CancellationReason.CUSTOMER_REQUESTED : reason;
+    }
+
+    // İptal isteğinin kabul edildiği adımlar: capture komutundan önceki, geri alınabilir adımlar.
+    private static boolean isCancellableStep(final CheckoutSagaStep step) {
+        return step == CheckoutSagaStep.STOCK_RESERVE || step == CheckoutSagaStep.PAYMENT_AUTHORIZE;
     }
 
     // İlk iptal sebebi kalır: telafi sürerken gelen ikinci sebep onu ezmez.

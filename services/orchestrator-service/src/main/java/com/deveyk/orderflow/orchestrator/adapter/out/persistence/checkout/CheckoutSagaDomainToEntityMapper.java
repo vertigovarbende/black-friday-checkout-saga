@@ -23,6 +23,7 @@ final class CheckoutSagaDomainToEntityMapper {
                 .cancellationReason(saga.getCancellationReason().orElse(null))
                 .stepDeadline(saga.getStepDeadline().orElse(null))
                 .stepAttempts(saga.getStepAttempts())
+                .cancelRequested(saga.isCancelRequested())
                 .correlationId(correlationId)
                 .startedAt(saga.getStartedAt())
                 .lastModifiedAt(saga.getLastModifiedAt())

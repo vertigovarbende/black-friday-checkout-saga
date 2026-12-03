@@ -26,6 +26,7 @@ public class CheckoutSagaBuilder implements TestDataBuilder<CheckoutSaga> {
     private CancellationReason cancellationReason;
     private Instant stepDeadline;
     private int stepAttempts;
+    private boolean cancelRequested;
     private List<SagaStepRecord> history;
     private Instant startedAt;
     private Instant lastModifiedAt;
@@ -42,6 +43,7 @@ public class CheckoutSagaBuilder implements TestDataBuilder<CheckoutSaga> {
         this.cancellationReason = null;
         this.stepDeadline = OrchestratorValidTestData.POLICY.deadlineFrom(now);
         this.stepAttempts = 1;
+        this.cancelRequested = false;
         this.history = List.of(SagaStepRecord.succeeded(CheckoutSagaStep.ORDER_CREATED, UUID.randomUUID(), now),
                 SagaStepRecord.started(CheckoutSagaStep.STOCK_RESERVE, now));
         this.startedAt = now;
@@ -90,6 +92,11 @@ public class CheckoutSagaBuilder implements TestDataBuilder<CheckoutSaga> {
         return this;
     }
 
+    public CheckoutSagaBuilder withCancelRequested(final boolean cancelRequested) {
+        this.cancelRequested = cancelRequested;
+        return this;
+    }
+
     public CheckoutSagaBuilder withVersion(final long version) {
         this.version = version;
         return this;
@@ -106,6 +113,7 @@ public class CheckoutSagaBuilder implements TestDataBuilder<CheckoutSaga> {
                 .cancellationReason(this.cancellationReason)
                 .stepDeadline(this.stepDeadline)
                 .stepAttempts(this.stepAttempts)
+                .cancelRequested(this.cancelRequested)
                 .history(this.history)
                 .startedAt(this.startedAt)
                 .lastModifiedAt(this.lastModifiedAt)

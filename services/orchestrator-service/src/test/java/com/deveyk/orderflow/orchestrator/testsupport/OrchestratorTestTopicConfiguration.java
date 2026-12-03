@@ -16,6 +16,12 @@ public class OrchestratorTestTopicConfiguration {
         return properties.newTopic(TopicNames.ORDER_CREATED);
     }
 
+    // Müşterinin iptal isteği: order-service açar (adım 9a).
+    @Bean
+    public NewTopic checkoutCancelRequestedTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.CHECKOUT_CANCEL_REQUESTED);
+    }
+
     @Bean
     public NewTopic stockReservedTopic(final KafkaTopicProperties properties) {
         return properties.newTopic(TopicNames.STOCK_RESERVED);

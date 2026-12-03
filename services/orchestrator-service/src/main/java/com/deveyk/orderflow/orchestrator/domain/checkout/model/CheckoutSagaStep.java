@@ -12,7 +12,8 @@ public enum CheckoutSagaStep {
     ORDER_COMPLETE("T5", SagaDirection.FORWARD),        // order.complete.requested
     ORDER_CANCEL("C1", SagaDirection.COMPENSATION),     // order.cancel.requested
     STOCK_RELEASE("C2", SagaDirection.COMPENSATION),    // stock.release.requested
-    PAYMENT_VOID("C3", SagaDirection.COMPENSATION);     // payment.void.requested
+    PAYMENT_VOID("C3", SagaDirection.COMPENSATION),     // payment.void.requested
+    CANCEL_REQUEST("CR", SagaDirection.FORWARD);        // checkout.cancel.requested (§4): sadece geçmişte, beklenmez
 
     private final String label;
     private final SagaDirection direction;
@@ -28,5 +29,10 @@ public enum CheckoutSagaStep {
 
     public SagaDirection direction() {
         return direction;
+    }
+
+    // Komutu olmayan, sadece geçmişe yazılan kayıtlar: saga bunlarda beklemez.
+    public boolean isRecordOnly() {
+        return this == ORDER_CREATED || this == CANCEL_REQUEST;
     }
 }
