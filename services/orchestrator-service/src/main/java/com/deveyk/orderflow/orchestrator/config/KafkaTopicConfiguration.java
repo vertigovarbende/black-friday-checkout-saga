@@ -50,6 +50,12 @@ public class KafkaTopicConfiguration {
         return properties.newTopic(TopicNames.PAYMENT_VOID_REQUESTED);
     }
 
+    // Müşterinin iptal isteği (adım 9): reddini saga yayınlar, isteği order-service açar; DLT'si burada.
+    @Bean
+    public NewTopic checkoutCancelRejectedTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.CHECKOUT_CANCEL_REJECTED);
+    }
+
     // Connector'ın heartbeat kayıtları (local-development.md §4.3): publication'ı açan servis bunu da açar.
     @Bean
     public NewTopic debeziumHeartbeatTopic(final KafkaTopicProperties properties) {
@@ -114,5 +120,11 @@ public class KafkaTopicConfiguration {
     public NewTopic orderCancelledDeadLetterTopic(final KafkaTopicProperties properties,
                                                   final KafkaProperties kafkaProperties) {
         return properties.newTopic(TopicNames.deadLetter(TopicNames.ORDER_CANCELLED, kafkaProperties.getConsumer().getGroupId()));
+    }
+
+    @Bean
+    public NewTopic checkoutCancelRequestedDeadLetterTopic(final KafkaTopicProperties properties,
+                                                           final KafkaProperties kafkaProperties) {
+        return properties.newTopic(TopicNames.deadLetter(TopicNames.CHECKOUT_CANCEL_REQUESTED, kafkaProperties.getConsumer().getGroupId()));
     }
 }

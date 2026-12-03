@@ -139,6 +139,28 @@ class CheckoutSagaAdapterIT extends OrchestratorTestContainerConfiguration {
     }
 
     @Test
+    @DisplayName("Kabul edilen iptal isteği işaretiyle ve CANCEL_REQUEST kaydıyla yazılır, okunur")
+    void givenCancelRequestAccepted_whenUpdate_thenFlagAndRecordStored() {
+        // Given
+        checkoutSagaAdapter.create(CheckoutSagaScenarios.started());
+        final UUID messageId = UUID.randomUUID();
+        final Instant later = NOW.plusSeconds(5);
+
+        // When
+        transactionTemplate.executeWithoutResult(status -> {
+            final CheckoutSaga saga = checkoutSagaAdapter.findById(ORDER_ID).orElseThrow();
+            saga.onCancelRequested(messageId, later);
+            checkoutSagaAdapter.update(saga);
+        });
+
+        // Then
+        final CheckoutSaga found = checkoutSagaAdapter.findById(ORDER_ID).orElseThrow();
+        assertThat(found.isCancelRequested()).isTrue();
+        assertThat(found.getCurrentStep()).contains(CheckoutSagaStep.STOCK_RESERVE);
+        assertThat(found.getHistory()).hasSize(3).endsWith(SagaStepRecord.succeeded(CheckoutSagaStep.CANCEL_REQUEST, messageId, later));
+    }
+
+    @Test
     @DisplayName("Timeout'la telafiye dönen saga sebebiyle güncellenir; başarısız adım SAGA_TIMEOUT koduyla geçmişe yazılır")
     void givenTimedOutAtStockReserve_whenUpdate_thenCompensatingWithTimeoutRecord() {
         // Given

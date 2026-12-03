@@ -6,6 +6,7 @@ import com.deveyk.orderflow.shared.messaging.EventSourceNames;
 import com.deveyk.orderflow.shared.messaging.contract.EventMetadata;
 import com.deveyk.orderflow.shared.messaging.contract.MoneyAmount;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
+import com.deveyk.orderflow.shared.messaging.contract.checkout.CheckoutCancelRequestedPayload;
 import com.deveyk.orderflow.shared.messaging.contract.order.OrderCancelledPayload;
 import com.deveyk.orderflow.shared.messaging.contract.order.OrderCompletedPayload;
 import com.deveyk.orderflow.shared.messaging.contract.order.OrderCreatedPayload;
@@ -73,6 +74,12 @@ public final class SagaEvents {
 
     public static OrderflowEvent<StockReleasedPayload> stockReleased(final UUID orderId) {
         return event(EventDefinitions.STOCK_RELEASED, EventSourceNames.PRODUCT_SERVICE, orderId, new StockReleasedPayload(orderId, NOW));
+    }
+
+    // Müşterinin iptal isteği (order-service, adım 9a).
+    public static OrderflowEvent<CheckoutCancelRequestedPayload> checkoutCancelRequested(final UUID orderId) {
+        return event(EventDefinitions.CHECKOUT_CANCEL_REQUESTED, EventSourceNames.ORDER_SERVICE, orderId,
+                new CheckoutCancelRequestedPayload(orderId, OrchestratorValidTestData.Customer.ID, NOW));
     }
 
     public static OrderflowEvent<OrderCancelledPayload> orderCancelled(final UUID orderId, final String reason) {

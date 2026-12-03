@@ -67,7 +67,7 @@ class CheckoutSagaAdapter implements CheckoutSagaReadPort, CheckoutSagaSavePort 
         }
 
         entity.applyState(saga.getStatus(), saga.getCurrentStep().orElse(null), saga.getCancellationReason().orElse(null),
-                saga.getStepDeadline().orElse(null), saga.getStepAttempts(), saga.getLastModifiedAt());
+                saga.getStepDeadline().orElse(null), saga.getStepAttempts(), saga.isCancelRequested(), saga.getLastModifiedAt());
 
         final List<SagaStepRecord> history = saga.getHistory();
         final int storedCount = (int) checkoutSagaStepRepository.countBySagaId(saga.getId().value());

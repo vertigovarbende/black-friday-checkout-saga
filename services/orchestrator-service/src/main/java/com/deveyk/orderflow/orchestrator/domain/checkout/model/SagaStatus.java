@@ -18,12 +18,12 @@ public enum SagaStatus {
         return waitsIn == null;
     }
 
-    // Bu durumda beklenebilecek adım: son durumlarda adım yok; T1'in cevabı hiç beklenmez.
+    // Bu durumda beklenebilecek adım: son durumlarda adım yok; T1 ve iptal isteği sadece geçmişte, beklenmez.
     public boolean allows(final CheckoutSagaStep step) {
         if (isFinal()) {
             return step == null;
         }
-        return step != null && step != CheckoutSagaStep.ORDER_CREATED && step.direction() == waitsIn;
+        return step != null && !step.isRecordOnly() && step.direction() == waitsIn;
     }
 
     public boolean needsCancellationReason() {

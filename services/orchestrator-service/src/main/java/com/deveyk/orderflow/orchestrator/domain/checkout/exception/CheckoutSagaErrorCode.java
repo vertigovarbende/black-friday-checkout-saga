@@ -144,6 +144,11 @@ public enum CheckoutSagaErrorCode implements ErrorCode {
             "ORC_027",
             "DUE_SAGA_LIMIT_MUST_BE_POSITIVE",
             "Limit of due checkout sagas must be at least 1: {0}"
+    ),
+    CANCEL_REQUEST_NOT_ALLOWED(
+            "ORC_028",
+            "CANCEL_REQUEST_NOT_ALLOWED",
+            "A checkout saga in {0} at step {1} cannot carry an accepted cancel request"
     );
 
     private final String code;
