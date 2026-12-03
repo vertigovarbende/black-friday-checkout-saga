@@ -30,6 +30,12 @@ public class KafkaTopicConfiguration {
         return properties.newTopic(TopicNames.ORDER_CANCELLED);
     }
 
+    // Müşterinin iptal isteği (komut): saga'ya giden tek komut ki orchestrator'dan çıkmaz; üreten order-service açar.
+    @Bean
+    public NewTopic checkoutCancelRequestedTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.CHECKOUT_CANCEL_REQUESTED);
+    }
+
     // Connector'ın heartbeat kayıtları (local-development.md §4.3): publication'ı açan servis bunu da açar.
     @Bean
     public NewTopic debeziumHeartbeatTopic(final KafkaTopicProperties properties) {

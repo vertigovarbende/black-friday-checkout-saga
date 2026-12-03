@@ -123,6 +123,15 @@ public class Order extends AggregateRoot<OrderId> {
         return true;
     }
 
+    // Müşterinin iptal isteği (checkout-saga.md §4): sipariş değişmez (semantic lock), sadece PENDING için istenebilir.
+    // Asıl kararı saga verir; bu yerel durumdan hızlı ret.
+    public void requireCancellable() {
+
+        if (!isPending()) {
+            throw new InvalidOrderStateException(id, status, OrderStatus.CANCELLED);
+        }
+    }
+
     public Money getTotal() {
         return lines.stream().map(OrderLine::getLineTotal).reduce(Money::add).orElseThrow();
     }

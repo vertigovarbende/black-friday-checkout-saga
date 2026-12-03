@@ -318,6 +318,44 @@ class OrderTest {
     }
 
     @Test
+    @DisplayName("PENDING sipariş için iptal istenebilir; sipariş değişmez")
+    void givenPendingOrder_whenRequireCancellable_thenNothingChanges() {
+        // Given
+        final Order order = new OrderBuilder()
+                .withValidValues()
+                .build();
+
+        // When
+        order.requireCancellable();
+
+        // Then
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(order.getLastModifiedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    @DisplayName("Son durumdaki (COMPLETED, CANCELLED) sipariş için iptal istenemez: ORD_002")
+    void givenFinalOrder_whenRequireCancellable_thenInvalidState() {
+        // Given
+        final Order completed = new OrderBuilder()
+                .withValidValues()
+                .withStatus(OrderStatus.COMPLETED)
+                .build();
+        final Order cancelled = new OrderBuilder()
+                .withValidValues()
+                .withStatus(OrderStatus.CANCELLED)
+                .withCancellationReason(CancellationReason.SAGA_TIMEOUT)
+                .build();
+
+        // When / Then
+        assertThatThrownBy(completed::requireCancellable)
+                .isInstanceOfSatisfying(InvalidOrderStateException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.INVALID_ORDER_STATE));
+        assertThatThrownBy(cancelled::requireCancellable)
+                .isInstanceOf(InvalidOrderStateException.class);
+    }
+
+    @Test
     @DisplayName("Siparişler kimlikleriyle karşılaştırılır")
     void givenSameIdDifferentState_whenEquals_thenEqual() {
         // Given

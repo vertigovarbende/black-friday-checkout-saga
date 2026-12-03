@@ -5,6 +5,7 @@ import com.deveyk.orderflow.order.application.order.port.OrderReadPort;
 import com.deveyk.orderflow.order.application.order.port.OrderSavePort;
 import com.deveyk.orderflow.order.domain.common.model.Quantity;
 import com.deveyk.orderflow.order.domain.order.exception.OrderErrorCode;
+import com.deveyk.orderflow.order.domain.order.model.CancellationReason;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderId;
 import com.deveyk.orderflow.order.domain.order.model.OrderLine;
@@ -28,6 +29,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
+import java.util.List;
 import java.util.UUID;
 
 import static com.deveyk.orderflow.order.testsupport.OrderValidTestData.TRY;
@@ -137,6 +139,79 @@ class OrderControllerIT extends OrderTestContainerConfiguration {
         orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH + "/" + order.getId().value(), USER_ID), OrderErrorCode.ORDER_NOT_FOUND)
                 .andExpect(OrderflowMockResultMatchersBuilders.status().isNotFound())
                 .andExpect(OrderflowMockResultMatchersBuilders.response("traceId").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("PENDING siparişe iptal isteği: 202; sipariş değişmez, checkout.cancel.requested outbox'a yazılır")
+    void givenOwnPendingOrder_whenRequestCancellation_thenAcceptedAndCommandInOutbox() throws Exception {
+        // Given
+        final Order order = new OrderBuilder()
+                .withValidValues()
+                .withCustomerId(OrderValidTestData.Customer.CUSTOMER_ID)
+                .build();
+        orderSavePort.create(order);
+        final String orderId = order.getId().value().toString();
+
+        // When
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH + "/" + orderId + "/cancel", USER_ID))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted());
+
+        // Then
+        assertThat(orderReadPort.findById(order.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.PENDING);
+
+        final OutboxAssert.OutboxRow command = OutboxAssert.of(jdbcTemplate).hasEvent(orderId, EventDefinitions.CHECKOUT_CANCEL_REQUESTED.eventType());
+        assertThat(command.topic()).isEqualTo(TopicNames.CHECKOUT_CANCEL_REQUESTED);
+        assertThat(JsonPath.<String>read(command.payload(), "$.payload.orderId")).isEqualTo(orderId);
+        assertThat(JsonPath.<String>read(command.payload(), "$.payload.customerId")).isEqualTo(USER_ID.toString());
+        assertThat(JsonPath.<String>read(command.payload(), "$.payload.requestedAt")).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("Son durumdaki siparişe iptal isteği 409 ORD_002 döner; outbox'a bir şey yazılmaz")
+    void givenFinalOrder_whenRequestCancellation_thenConflictAndNothingInOutbox() throws Exception {
+        // Given
+        final Order completed = new OrderBuilder()
+                .withValidValues()
+                .withCustomerId(OrderValidTestData.Customer.CUSTOMER_ID)
+                .withStatus(OrderStatus.COMPLETED)
+                .build();
+        final Order cancelled = new OrderBuilder()
+                .withValidValues()
+                .withCustomerId(OrderValidTestData.Customer.CUSTOMER_ID)
+                .withStatus(OrderStatus.CANCELLED)
+                .withCancellationReason(CancellationReason.PAYMENT_DECLINED)
+                .build();
+        orderSavePort.create(completed);
+        orderSavePort.create(cancelled);
+
+        // When / Then
+        for (final Order order : List.of(completed, cancelled)) {
+            orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH + "/" + order.getId().value() + "/cancel", USER_ID),
+                            OrderErrorCode.INVALID_ORDER_STATE)
+                    .andExpect(OrderflowMockResultMatchersBuilders.status().is(409));
+        }
+
+        // Verify
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM outbox_event", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("Başka müşterinin siparişine iptal isteği 404 ORD_001 döner; outbox'a bir şey yazılmaz")
+    void givenSomeoneElsesOrder_whenRequestCancellation_thenNotFoundAndNothingInOutbox() throws Exception {
+        // Given
+        final Order order = new OrderBuilder()
+                .withValidValues()
+                .withCustomerId(OrderValidTestData.OtherCustomer.CUSTOMER_ID)
+                .build();
+        orderSavePort.create(order);
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH + "/" + order.getId().value() + "/cancel", USER_ID),
+                        OrderErrorCode.ORDER_NOT_FOUND)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isNotFound());
+
+        // Verify
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM outbox_event", Integer.class)).isZero();
     }
 
     @Test

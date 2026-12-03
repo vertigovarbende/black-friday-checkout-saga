@@ -3,6 +3,7 @@ package com.deveyk.orderflow.order.adapter.in.web.mapper;
 import com.deveyk.orderflow.order.adapter.in.web.request.PlaceOrderRequest;
 import com.deveyk.orderflow.order.application.order.usecase.GetOrderUseCase;
 import com.deveyk.orderflow.order.application.order.usecase.PlaceOrderUseCase;
+import com.deveyk.orderflow.order.application.order.usecase.RequestOrderCancellationUseCase;
 import com.deveyk.orderflow.order.domain.common.model.ProductId;
 import com.deveyk.orderflow.order.domain.common.model.Quantity;
 import com.deveyk.orderflow.order.domain.order.model.CustomerId;
@@ -24,6 +25,10 @@ public final class OrderRequestToUseCaseMapper {
 
     public static GetOrderUseCase toGetOrderUseCase(final UUID userId, final UUID orderId) {
         return new GetOrderUseCase(new OrderId(orderId), new CustomerId(userId));
+    }
+
+    public static RequestOrderCancellationUseCase toRequestOrderCancellationUseCase(final UUID userId, final UUID orderId) {
+        return new RequestOrderCancellationUseCase(new OrderId(orderId), new CustomerId(userId));
     }
 
     private static PlaceOrderUseCase.Line toUseCaseLine(final PlaceOrderRequest.Line line) {

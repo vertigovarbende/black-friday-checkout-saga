@@ -50,4 +50,12 @@ class OrderController {
         final OrderResponse response = orderFacade.getOrder(userId, orderId);
         return ResponseEntity.ok(response);
     }
+
+    // Müşterinin iptal isteği: sipariş değişmez, kararı saga verir (checkout-saga.md §4). 202, gövdesiz.
+    @PostMapping(ORDER_PATH + "/cancel")
+    ResponseEntity<Void> requestCancellation(@RequestHeader(OrderflowHeaders.USER_ID) final UUID userId,
+                                             @PathVariable final UUID orderId) {
+        orderFacade.requestCancellation(userId, orderId);
+        return ResponseEntity.accepted().build();
+    }
 }
