@@ -14,6 +14,7 @@ final class NotificationDomainToEntityMapper {
                 .customerId(notification.getCustomerId().value())
                 .type(notification.getType())
                 .cancellationReason(notification.getCancellationReason().orElse(null))
+                .rejectionReason(notification.getRejectionReason().orElse(null))
                 .notifiedAt(notification.getNotifiedAt())
                 .build();
     }

@@ -66,8 +66,7 @@ class CheckoutTimeoutIT extends OrderflowEndToEndTest {
         assertThat(walletAfter.balance().value()).isEqualByComparingTo(walletBefore.balance().value());
         assertThat(walletAfter.held().value()).isEqualByComparingTo(heldBefore);
 
-        final NotificationResponse notification = awaitNotification(customerId, orderId);
-        assertThat(notification.type()).isEqualTo("ORDER_CANCELLED");
+        final NotificationResponse notification = awaitNotification(customerId, orderId, "ORDER_CANCELLED");
         assertThat(notification.cancellationReason()).isEqualTo("SAGA_TIMEOUT");
     }
 }

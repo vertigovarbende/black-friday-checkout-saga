@@ -14,6 +14,7 @@ public final class NotificationToResponseMapper {
                 .orderId(notification.getOrderId().value())
                 .type(notification.getType().name())
                 .cancellationReason(notification.getCancellationReason().map(Enum::name).orElse(null))
+                .rejectionReason(notification.getRejectionReason().map(Enum::name).orElse(null))
                 .notifiedAt(notification.getNotifiedAt())
                 .build();
     }

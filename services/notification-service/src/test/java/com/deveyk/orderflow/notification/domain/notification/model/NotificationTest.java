@@ -29,6 +29,7 @@ class NotificationTest {
         assertThat(notification.getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(notification.getType()).isEqualTo(NotificationType.ORDER_COMPLETED);
         assertThat(notification.getCancellationReason()).isEmpty();
+        assertThat(notification.getRejectionReason()).isEmpty();
         assertThat(notification.getNotifiedAt()).isEqualTo(NOW);
         assertThat(notification.getVersion()).isZero();
     }
@@ -42,6 +43,31 @@ class NotificationTest {
         // Then
         assertThat(notification.getType()).isEqualTo(NotificationType.ORDER_CANCELLED);
         assertThat(notification.getCancellationReason()).contains(CancellationReason.PAYMENT_DECLINED);
+    }
+
+    @Test
+    @DisplayName("İptal reddi bildirimi ret sebebiyle oluşur; iptal sebebi taşımaz")
+    void givenRejectedCancelRequest_whenCancelRejected_thenNotificationWithRejectionReason() {
+        // When
+        final Notification notification = Notification.cancelRejected(ORDER_ID, CUSTOMER_ID, CancelRejectionReason.ALREADY_CAPTURED, NOW);
+
+        // Then
+        assertThat(notification.getType()).isEqualTo(NotificationType.CANCEL_REJECTED);
+        assertThat(notification.getRejectionReason()).contains(CancelRejectionReason.ALREADY_CAPTURED);
+        assertThat(notification.getCancellationReason()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Ret sebepsiz iptal reddi bildirimi NTF_008, ret sebepli başka tip NTF_009")
+    void givenRejectionReasonMismatch_whenCreate_thenRejected() {
+        // When / Then
+        assertRejected(() -> Notification.cancelRejected(ORDER_ID, CUSTOMER_ID, null, NOW),
+                NotificationErrorCode.REJECTION_REASON_REQUIRED);
+        assertRejected(() -> new NotificationBuilder().withValidValues().withRejectionReason(CancelRejectionReason.ALREADY_COMPLETED).build(),
+                NotificationErrorCode.REJECTION_REASON_NOT_ALLOWED);
+        assertRejected(() -> new NotificationBuilder().withValidValues().withCancellation(CancellationReason.SAGA_TIMEOUT)
+                        .withRejectionReason(CancelRejectionReason.ALREADY_CAPTURED).build(),
+                NotificationErrorCode.REJECTION_REASON_NOT_ALLOWED);
     }
 
     @Test

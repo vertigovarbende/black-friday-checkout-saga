@@ -17,6 +17,7 @@ final class NotificationEntityToDomainMapper {
                 .customerId(new CustomerId(entity.getCustomerId()))
                 .type(entity.getType())
                 .cancellationReason(entity.getCancellationReason())
+                .rejectionReason(entity.getRejectionReason())
                 .notifiedAt(entity.getNotifiedAt())
                 .version(entity.getVersion())
                 .build();

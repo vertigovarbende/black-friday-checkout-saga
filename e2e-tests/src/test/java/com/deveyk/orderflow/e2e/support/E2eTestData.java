@@ -38,7 +38,7 @@ public final class E2eTestData {
         }
     }
 
-    // Ucuz ürün: mutlu yol ve timeout her koşuda bir tane kullanır (seed'de 100 adet).
+    // Ucuz ürün: mutlu yol, timeout ve iptal senaryoları her koşuda bir tane kullanır (seed'de 100 adet).
     public static final class UsbCable {
 
         public static final UUID ID = UUID.fromString("0198a1b2-0000-7000-8000-000000001004");
@@ -61,7 +61,8 @@ public final class E2eTestData {
     public static final class Connectors {
 
         public static final String PAYMENT_OUTBOX = "payment-outbox";
-        public static final List<String> ALL = List.of("order-outbox", "product-outbox", PAYMENT_OUTBOX, "orchestrator-outbox");
+        public static final String ORCHESTRATOR_OUTBOX = "orchestrator-outbox";
+        public static final List<String> ALL = List.of("order-outbox", "product-outbox", PAYMENT_OUTBOX, ORCHESTRATOR_OUTBOX);
 
         private Connectors() {
         }

@@ -22,14 +22,21 @@ public class Notification extends AggregateRoot<NotificationId> {
     private final NotificationType type;
     @Getter(AccessLevel.NONE)
     private final CancellationReason cancellationReason;   // sadece ORDER_CANCELLED'da dolu
+    @Getter(AccessLevel.NONE)
+    private final CancelRejectionReason rejectionReason;   // sadece CANCEL_REJECTED'da dolu
     private final Instant notifiedAt;
 
     public static Notification orderCompleted(final OrderId orderId, final CustomerId customerId, final Instant now) {
-        return new Notification(NotificationId.newId(), orderId, customerId, NotificationType.ORDER_COMPLETED, null, now, 0L);
+        return new Notification(NotificationId.newId(), orderId, customerId, NotificationType.ORDER_COMPLETED, null, null, now, 0L);
     }
 
     public static Notification orderCancelled(final OrderId orderId, final CustomerId customerId, final CancellationReason reason, final Instant now) {
-        return new Notification(NotificationId.newId(), orderId, customerId, NotificationType.ORDER_CANCELLED, reason, now, 0L);
+        return new Notification(NotificationId.newId(), orderId, customerId, NotificationType.ORDER_CANCELLED, reason, null, now, 0L);
+    }
+
+    // Müşterinin iptal isteği reddedildi: capture'dan sonra ya da tamamlanmış siparişe (checkout-saga.md §4).
+    public static Notification cancelRejected(final OrderId orderId, final CustomerId customerId, final CancelRejectionReason reason, final Instant now) {
+        return new Notification(NotificationId.newId(), orderId, customerId, NotificationType.CANCEL_REJECTED, null, reason, now, 0L);
     }
 
     @Builder(builderMethodName = "rehydrate", builderClassName = "Rehydrator")
@@ -38,6 +45,7 @@ public class Notification extends AggregateRoot<NotificationId> {
                          final CustomerId customerId,
                          final NotificationType type,
                          final CancellationReason cancellationReason,
+                         final CancelRejectionReason rejectionReason,
                          final Instant notifiedAt,
                          final long version) {
 
@@ -65,6 +73,14 @@ public class Notification extends AggregateRoot<NotificationId> {
             throw new DomainValidationException(NotificationErrorCode.CANCELLATION_REASON_NOT_ALLOWED, type.name());
         }
 
+        if (type == NotificationType.CANCEL_REJECTED && rejectionReason == null) {
+            throw new DomainValidationException(NotificationErrorCode.REJECTION_REASON_REQUIRED);
+        }
+
+        if (type != NotificationType.CANCEL_REJECTED && rejectionReason != null) {
+            throw new DomainValidationException(NotificationErrorCode.REJECTION_REASON_NOT_ALLOWED, type.name());
+        }
+
         if (notifiedAt == null) {
             throw new DomainValidationException(NotificationErrorCode.TIMESTAMP_REQUIRED);
         }
@@ -74,11 +90,16 @@ public class Notification extends AggregateRoot<NotificationId> {
         this.customerId = customerId;
         this.type = type;
         this.cancellationReason = cancellationReason;
+        this.rejectionReason = rejectionReason;
         this.notifiedAt = notifiedAt;
         restoreVersion(version);
     }
 
     public Optional<CancellationReason> getCancellationReason() {
         return Optional.ofNullable(cancellationReason);
+    }
+
+    public Optional<CancelRejectionReason> getRejectionReason() {
+        return Optional.ofNullable(rejectionReason);
     }
 }

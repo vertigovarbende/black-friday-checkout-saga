@@ -44,6 +44,16 @@ public enum NotificationErrorCode implements ErrorCode {
             "NTF_007",
             "TIMESTAMP_REQUIRED",
             "Timestamp is required"
+    ),
+    REJECTION_REASON_REQUIRED(
+            "NTF_008",
+            "REJECTION_REASON_REQUIRED",
+            "A cancel rejection notification must have a rejection reason"
+    ),
+    REJECTION_REASON_NOT_ALLOWED(
+            "NTF_009",
+            "REJECTION_REASON_NOT_ALLOWED",
+            "A {0} notification cannot have a rejection reason"
     );
 
     private final String code;

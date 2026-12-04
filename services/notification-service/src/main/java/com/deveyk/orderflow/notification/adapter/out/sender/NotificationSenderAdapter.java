@@ -21,6 +21,7 @@ class NotificationSenderAdapter implements NotificationSenderPort {
         return switch (notification.getType()) {
             case ORDER_COMPLETED -> "Your order has been completed.";
             case ORDER_CANCELLED -> "Your order has been cancelled: " + notification.getCancellationReason().orElseThrow() + ".";
+            case CANCEL_REJECTED -> "Your cancellation request was rejected: " + notification.getRejectionReason().orElseThrow() + ".";
         };
     }
 }

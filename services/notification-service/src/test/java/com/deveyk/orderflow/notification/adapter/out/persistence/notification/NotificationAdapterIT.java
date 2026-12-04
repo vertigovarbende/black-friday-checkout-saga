@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.notification.adapter.out.persistence.notification;
 
+import com.deveyk.orderflow.notification.domain.notification.model.CancelRejectionReason;
 import com.deveyk.orderflow.notification.domain.notification.model.CancellationReason;
 import com.deveyk.orderflow.notification.domain.notification.model.Notification;
 import com.deveyk.orderflow.notification.domain.notification.model.NotificationType;
@@ -57,6 +58,22 @@ class NotificationAdapterIT extends NotificationTestContainerConfiguration {
         // Then
         assertThat(notificationAdapter.findByOrderIdAndType(notification.getOrderId(), NotificationType.ORDER_CANCELLED).orElseThrow()
                 .getCancellationReason()).contains(CancellationReason.SAGA_TIMEOUT);
+    }
+
+    @Test
+    @DisplayName("İptal reddi bildirimi ret sebebiyle okunur; aynı siparişin iptal bildirimiyle çakışmaz")
+    void givenCancelRejectedNotification_whenCreate_thenReadBackWithRejectionReason() {
+        // Given
+        final Notification notification = new NotificationBuilder().withValidValues().withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED).build();
+        notificationAdapter.create(new NotificationBuilder().withValidValues().withCancellation(CancellationReason.SAGA_TIMEOUT).build());
+
+        // When
+        notificationAdapter.create(notification);
+
+        // Then
+        final Notification found = notificationAdapter.findByOrderIdAndType(notification.getOrderId(), NotificationType.CANCEL_REJECTED).orElseThrow();
+        assertThat(found.getRejectionReason()).contains(CancelRejectionReason.ALREADY_CAPTURED);
+        assertThat(found.getCancellationReason()).isEmpty();
     }
 
     @Test

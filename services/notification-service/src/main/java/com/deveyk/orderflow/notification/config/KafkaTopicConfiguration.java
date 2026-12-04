@@ -23,4 +23,11 @@ public class KafkaTopicConfiguration {
                                                   final KafkaProperties kafkaProperties) {
         return properties.newTopic(TopicNames.deadLetter(TopicNames.ORDER_CANCELLED, kafkaProperties.getConsumer().getGroupId()));
     }
+
+    // checkout.cancel.rejected'ı orchestrator açar (adım 9b-1).
+    @Bean
+    public NewTopic checkoutCancelRejectedDeadLetterTopic(final KafkaTopicProperties properties,
+                                                          final KafkaProperties kafkaProperties) {
+        return properties.newTopic(TopicNames.deadLetter(TopicNames.CHECKOUT_CANCEL_REJECTED, kafkaProperties.getConsumer().getGroupId()));
+    }
 }

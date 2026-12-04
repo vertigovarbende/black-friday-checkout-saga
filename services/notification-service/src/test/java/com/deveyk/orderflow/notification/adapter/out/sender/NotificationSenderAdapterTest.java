@@ -1,6 +1,7 @@
 package com.deveyk.orderflow.notification.adapter.out.sender;
 
 import ch.qos.logback.classic.Level;
+import com.deveyk.orderflow.notification.domain.notification.model.CancelRejectionReason;
 import com.deveyk.orderflow.notification.domain.notification.model.CancellationReason;
 import com.deveyk.orderflow.notification.domain.notification.model.Notification;
 import com.deveyk.orderflow.notification.testsupport.NotificationValidTestData;
@@ -40,5 +41,18 @@ class NotificationSenderAdapterTest extends OrderflowUnitTest {
 
         // Then
         assertThat(logTracker.findMessage(Level.INFO, "text=\"Your order has been cancelled: PAYMENT_DECLINED.\"")).isPresent();
+    }
+
+    @Test
+    @DisplayName("İptal reddi bildiriminin metninde ret sebebi vardır")
+    void givenCancelRejectedNotification_whenSend_thenLoggedWithRejectionReason() {
+        // Given
+        final Notification notification = new NotificationBuilder().withValidValues().withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED).build();
+
+        // When
+        adapter.send(notification);
+
+        // Then
+        assertThat(logTracker.findMessage(Level.INFO, "text=\"Your cancellation request was rejected: ALREADY_CAPTURED.\"")).isPresent();
     }
 }
