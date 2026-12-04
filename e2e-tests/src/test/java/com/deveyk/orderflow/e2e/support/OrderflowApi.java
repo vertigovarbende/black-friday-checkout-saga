@@ -2,6 +2,7 @@ package com.deveyk.orderflow.e2e.support;
 
 import com.deveyk.orderflow.e2e.support.request.OrderLineRequest;
 import com.deveyk.orderflow.e2e.support.request.PlaceOrderRequest;
+import com.deveyk.orderflow.e2e.support.response.CheckoutSagaResponse;
 import com.deveyk.orderflow.e2e.support.response.NotificationResponse;
 import com.deveyk.orderflow.e2e.support.response.OrderResponse;
 import com.deveyk.orderflow.e2e.support.response.PlaceOrderResponse;
@@ -11,8 +12,10 @@ import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -34,6 +37,7 @@ public final class OrderflowApi {
     private final RestClient orderService;
     private final RestClient productService;
     private final RestClient paymentService;
+    private final RestClient orchestratorService;
     private final RestClient notificationService;
     private final Map<String, RestClient> services = new LinkedHashMap<>();
 
@@ -46,12 +50,13 @@ public final class OrderflowApi {
         this.orderService = RestClient.create(orderServiceUrl);
         this.productService = RestClient.create(productServiceUrl);
         this.paymentService = RestClient.create(paymentServiceUrl);
+        this.orchestratorService = RestClient.create(orchestratorServiceUrl);
         this.notificationService = RestClient.create(notificationServiceUrl);
 
         services.put("order-service", orderService);
         services.put("product-service", productService);
         services.put("payment-service", paymentService);
-        services.put("orchestrator-service", RestClient.create(orchestratorServiceUrl));
+        services.put("orchestrator-service", orchestratorService);
         services.put("notification-service", notificationService);
     }
 
@@ -66,22 +71,6 @@ public final class OrderflowApi {
             throw new AssertionError("services are not ready: %s. Start compose with the core and apps profiles (docs/setup/local-development.md §3)"
                     .formatted(String.join(", ", notReadyServices())), e);
         }
-    }
-
-    private List<String> notReadyServices() {
-        final List<String> notReady = new ArrayList<>();
-
-        services.forEach((name, client) -> {
-            try {
-                client.get().uri("/actuator/health/readiness").retrieve().toBodilessEntity();
-            } catch (final RestClientResponseException e) {
-                notReady.add("%s (%d)".formatted(name, e.getStatusCode().value()));
-            } catch (final RestClientException e) {
-                notReady.add("%s (no response)".formatted(name));
-            }
-        });
-
-        return notReady;
     }
 
     public UUID placeOrder(final UUID customerId, final String correlationId, final UUID productId, final int quantity) {
@@ -106,6 +95,14 @@ public final class OrderflowApi {
                 .body(OrderResponse.class);
     }
 
+    // 202 (kabul) ya da 409 (son durumdaki sipariş): durum kodu testte doğrulanır, hata fırlatılmaz.
+    public HttpStatusCode requestCancellation(final UUID customerId, final UUID orderId) {
+        return orderService.post()
+                .uri("/api/v1/orders/{orderId}/cancel", orderId)
+                .header(E2eHeaders.USER_ID, customerId.toString())
+                .exchange((request, response) -> response.getStatusCode());
+    }
+
     public ProductResponse getProduct(final UUID productId) {
         final List<ProductResponse> products = productService.get()
                 .uri("/api/v1/products")
@@ -126,7 +123,20 @@ public final class OrderflowApi {
                 .body(WalletResponse.class);
     }
 
-    public Optional<NotificationResponse> findNotification(final UUID customerId, final UUID orderId) {
+    // 404: saga henüz açılmadı (order.created orchestrator'a ulaşmadı).
+    public Optional<CheckoutSagaResponse> findCheckoutSaga(final UUID orderId) {
+        try {
+            final CheckoutSagaResponse saga = orchestratorService.get()
+                    .uri("/api/v1/checkout-sagas/{orderId}", orderId)
+                    .retrieve()
+                    .body(CheckoutSagaResponse.class);
+            return Optional.of(saga);
+        } catch (final HttpClientErrorException.NotFound e) {
+            return Optional.empty();
+        }
+    }
+
+    public Optional<NotificationResponse> findNotification(final UUID customerId, final UUID orderId, final String type) {
         final List<NotificationResponse> notifications = notificationService.get()
                 .uri("/api/v1/notifications")
                 .header(E2eHeaders.USER_ID, customerId.toString())
@@ -134,6 +144,25 @@ public final class OrderflowApi {
                 .body(new ParameterizedTypeReference<List<NotificationResponse>>() {
                 });
 
-        return notifications.stream().filter(notification -> notification.orderId().equals(orderId)).findFirst();
+        return notifications.stream()
+                .filter(notification -> notification.orderId().equals(orderId) && notification.type().equals(type))
+                .findFirst();
     }
+
+    private List<String> notReadyServices() {
+        final List<String> notReady = new ArrayList<>();
+
+        services.forEach((name, client) -> {
+            try {
+                client.get().uri("/actuator/health/readiness").retrieve().toBodilessEntity();
+            } catch (final RestClientResponseException e) {
+                notReady.add("%s (%d)".formatted(name, e.getStatusCode().value()));
+            } catch (final RestClientException e) {
+                notReady.add("%s (no response)".formatted(name));
+            }
+        });
+
+        return notReady;
+    }
+
 }

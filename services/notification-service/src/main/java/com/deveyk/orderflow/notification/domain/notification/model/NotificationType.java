@@ -4,5 +4,6 @@ package com.deveyk.orderflow.notification.domain.notification.model;
 public enum NotificationType {
 
     ORDER_COMPLETED,
-    ORDER_CANCELLED
+    ORDER_CANCELLED,
+    CANCEL_REJECTED     // müşterinin iptal isteği reddedildi (checkout.cancel.rejected, adım 9)
 }

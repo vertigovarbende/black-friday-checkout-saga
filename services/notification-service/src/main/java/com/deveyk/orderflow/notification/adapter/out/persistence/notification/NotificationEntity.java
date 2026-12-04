@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.notification.adapter.out.persistence.notification;
 
+import com.deveyk.orderflow.notification.domain.notification.model.CancelRejectionReason;
 import com.deveyk.orderflow.notification.domain.notification.model.CancellationReason;
 import com.deveyk.orderflow.notification.domain.notification.model.NotificationType;
 import com.deveyk.orderflow.shared.persistence.BaseEntity;
@@ -41,6 +42,10 @@ class NotificationEntity extends BaseEntity {
     @Column(name = "cancellation_reason", updatable = false, length = 30)
     private CancellationReason cancellationReason;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rejection_reason", updatable = false, length = 30)
+    private CancelRejectionReason rejectionReason;
+
     // Domain'in notifiedAt'i (iş zamanı); BaseEntity'nin created_at'i teknik zamandır.
     @Column(name = "notified_at", nullable = false, updatable = false)
     private Instant notifiedAt;
@@ -51,12 +56,14 @@ class NotificationEntity extends BaseEntity {
                                final UUID customerId,
                                final NotificationType type,
                                final CancellationReason cancellationReason,
+                               final CancelRejectionReason rejectionReason,
                                final Instant notifiedAt) {
         this.id = id;
         this.orderId = orderId;
         this.customerId = customerId;
         this.type = type;
         this.cancellationReason = cancellationReason;
+        this.rejectionReason = rejectionReason;
         this.notifiedAt = notifiedAt;
     }
 }

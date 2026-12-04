@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.notification.testsupport.builder;
 
+import com.deveyk.orderflow.notification.domain.notification.model.CancelRejectionReason;
 import com.deveyk.orderflow.notification.domain.notification.model.CancellationReason;
 import com.deveyk.orderflow.notification.domain.notification.model.CustomerId;
 import com.deveyk.orderflow.notification.domain.notification.model.Notification;
@@ -18,6 +19,7 @@ public class NotificationBuilder implements TestDataBuilder<Notification> {
     private CustomerId customerId;
     private NotificationType type;
     private CancellationReason cancellationReason;
+    private CancelRejectionReason rejectionReason;
     private Instant notifiedAt;
     private long version;
 
@@ -28,6 +30,7 @@ public class NotificationBuilder implements TestDataBuilder<Notification> {
         this.customerId = NotificationValidTestData.Customer.CUSTOMER_ID;
         this.type = NotificationType.ORDER_COMPLETED;
         this.cancellationReason = null;
+        this.rejectionReason = null;
         this.notifiedAt = NotificationValidTestData.NOW;
         this.version = 0L;
         return this;
@@ -37,6 +40,13 @@ public class NotificationBuilder implements TestDataBuilder<Notification> {
     public NotificationBuilder withCancellation(final CancellationReason reason) {
         this.type = NotificationType.ORDER_CANCELLED;
         this.cancellationReason = reason;
+        return this;
+    }
+
+    // CANCEL_REJECTED ve ret sebebi birlikte.
+    public NotificationBuilder withCancelRejection(final CancelRejectionReason reason) {
+        this.type = NotificationType.CANCEL_REJECTED;
+        this.rejectionReason = reason;
         return this;
     }
 
@@ -65,6 +75,11 @@ public class NotificationBuilder implements TestDataBuilder<Notification> {
         return this;
     }
 
+    public NotificationBuilder withRejectionReason(final CancelRejectionReason rejectionReason) {
+        this.rejectionReason = rejectionReason;
+        return this;
+    }
+
     public NotificationBuilder withNotifiedAt(final Instant notifiedAt) {
         this.notifiedAt = notifiedAt;
         return this;
@@ -78,6 +93,7 @@ public class NotificationBuilder implements TestDataBuilder<Notification> {
                 .customerId(this.customerId)
                 .type(this.type)
                 .cancellationReason(this.cancellationReason)
+                .rejectionReason(this.rejectionReason)
                 .notifiedAt(this.notifiedAt)
                 .version(this.version)
                 .build();

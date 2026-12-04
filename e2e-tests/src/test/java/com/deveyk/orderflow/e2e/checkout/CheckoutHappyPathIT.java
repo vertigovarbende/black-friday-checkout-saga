@@ -2,7 +2,6 @@ package com.deveyk.orderflow.e2e.checkout;
 
 import com.deveyk.orderflow.e2e.OrderflowEndToEndTest;
 import com.deveyk.orderflow.e2e.support.E2eTestData;
-import com.deveyk.orderflow.e2e.support.response.NotificationResponse;
 import com.deveyk.orderflow.e2e.support.response.OrderResponse;
 import com.deveyk.orderflow.e2e.support.response.ProductResponse;
 import com.deveyk.orderflow.e2e.support.response.WalletResponse;
@@ -42,7 +41,6 @@ class CheckoutHappyPathIT extends OrderflowEndToEndTest {
         await("stock of order %s committed".formatted(orderId)).until(() -> API.getProduct(productId),
                 product -> product.onHand() == productBefore.onHand() - 1 && product.reserved() == productBefore.reserved());
 
-        final NotificationResponse notification = awaitNotification(customerId, orderId);
-        assertThat(notification.type()).isEqualTo("ORDER_COMPLETED");
+        awaitNotification(customerId, orderId, "ORDER_COMPLETED");
     }
 }

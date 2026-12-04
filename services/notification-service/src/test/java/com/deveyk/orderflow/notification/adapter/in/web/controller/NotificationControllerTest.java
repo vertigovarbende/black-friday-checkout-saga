@@ -2,6 +2,7 @@ package com.deveyk.orderflow.notification.adapter.in.web.controller;
 
 import com.deveyk.orderflow.notification.adapter.in.web.facade.NotificationFacade;
 import com.deveyk.orderflow.notification.adapter.in.web.mapper.NotificationToResponseMapper;
+import com.deveyk.orderflow.notification.domain.notification.model.CancelRejectionReason;
 import com.deveyk.orderflow.notification.domain.notification.model.CancellationReason;
 import com.deveyk.orderflow.notification.domain.notification.model.Notification;
 import com.deveyk.orderflow.notification.testsupport.NotificationValidTestData;
@@ -46,6 +47,21 @@ class NotificationControllerTest extends OrderflowRestControllerTest {
                 .andExpect(MockMvcResultMatchers.jsonPath("$[0].type").value("ORDER_CANCELLED"))
                 .andExpect(MockMvcResultMatchers.jsonPath("$[0].cancellationReason").value("PAYMENT_DECLINED"))
                 .andExpect(MockMvcResultMatchers.jsonPath("$[0].notifiedAt").value("2026-11-27T10:10:00Z"));
+    }
+
+    @Test
+    @DisplayName("İptal reddi bildirimi ret sebebiyle döner")
+    void givenCancelRejectedNotification_whenList_thenOkWithRejectionReason() throws Exception {
+        // Given
+        final Notification rejected = new NotificationBuilder().withValidValues().withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED).build();
+        Mockito.when(notificationFacade.listNotifications(USER_ID))
+                .thenReturn(List.of(NotificationToResponseMapper.toNotificationResponse(rejected)));
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH, USER_ID))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$[0].type").value("CANCEL_REJECTED"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$[0].rejectionReason").value("ALREADY_CAPTURED"));
     }
 
     @Test
