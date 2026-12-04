@@ -118,9 +118,21 @@ class SagaCommandContractTest {
     // Zarf adapter'daki gibi kurulur; eventId, zaman ve korelasyon golden'dakiler.
     private static String serialize(final SagaCommand command, final String eventId, final Instant occurredAt) {
         final SagaCommandMessage message = SagaCommandToMessageMapper.toMessage(command);
-        final EventMetadata metadata = new EventMetadata(UUID.fromString(eventId), message.definition().eventType(),
-                message.definition().aggregateType(), command.orderId().value().toString(), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                occurredAt, "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
-        return JsonMapper.builder().build().writeValueAsString(new OrderflowEvent<>(metadata, message.payload()));
+
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.fromString(eventId))
+                .eventType(message.definition().eventType())
+                .aggregateType(message.definition().aggregateType())
+                .aggregateId(command.orderId().value().toString())
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(occurredAt)
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
+
+        return JsonMapper.builder()
+                .build()
+                .writeValueAsString(new OrderflowEvent<>(metadata, message.payload()));
     }
 }

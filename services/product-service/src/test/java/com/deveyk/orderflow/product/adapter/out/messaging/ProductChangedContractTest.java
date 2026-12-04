@@ -33,13 +33,21 @@ class ProductChangedContractTest {
                 .withCatalogVersion(3L)
                 .build();
 
-        final EventMetadata metadata = new EventMetadata(UUID.fromString("0198a1b2-0000-7000-8000-00000000e101"),
-                EventDefinitions.PRODUCT_CHANGED.eventType(), EventDefinitions.PRODUCT_CHANGED.aggregateType(),
-                ProductValidTestData.Product.ID.toString(), EventSourceNames.PRODUCT_SERVICE, "1",
-                Instant.parse("2026-11-27T10:00:00Z"), "4bf92f3577b34da6a3ce929d0e0e4736", "4bf92f3577b34da6a3ce929d0e0e4736");
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.fromString("0198a1b2-0000-7000-8000-00000000e101"))
+                .eventType(EventDefinitions.PRODUCT_CHANGED.eventType())
+                .aggregateType(EventDefinitions.PRODUCT_CHANGED.aggregateType())
+                .aggregateId(ProductValidTestData.Product.ID.toString())
+                .source(EventSourceNames.PRODUCT_SERVICE)
+                .version("1")
+                .occurredAt(Instant.parse("2026-11-27T10:00:00Z"))
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .build();
 
         // When
-        final String json = JsonMapper.builder().build()
+        final String json = JsonMapper.builder()
+                .build()
                 .writeValueAsString(new OrderflowEvent<>(metadata, ProductToProductChangedPayloadMapper.toPayload(product)));
 
         // Then

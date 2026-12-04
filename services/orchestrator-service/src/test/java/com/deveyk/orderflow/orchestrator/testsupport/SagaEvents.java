@@ -44,28 +44,23 @@ public final class SagaEvents {
     }
 
     public static OrderflowEvent<StockReserveFailedPayload> stockReserveFailed(final UUID orderId, final String reason) {
-        return event(EventDefinitions.STOCK_RESERVE_FAILED, EventSourceNames.PRODUCT_SERVICE, orderId,
-                new StockReserveFailedPayload(orderId, reason, OrchestratorValidTestData.Product.ID));
+        return event(EventDefinitions.STOCK_RESERVE_FAILED, EventSourceNames.PRODUCT_SERVICE, orderId, new StockReserveFailedPayload(orderId, reason, OrchestratorValidTestData.Product.ID));
     }
 
     public static OrderflowEvent<PaymentAuthorizedPayload> paymentAuthorized(final UUID orderId) {
-        return event(EventDefinitions.PAYMENT_AUTHORIZED, EventSourceNames.PAYMENT_SERVICE, orderId,
-                new PaymentAuthorizedPayload(orderId, TOTAL_AMOUNT, NOW));
+        return event(EventDefinitions.PAYMENT_AUTHORIZED, EventSourceNames.PAYMENT_SERVICE, orderId, new PaymentAuthorizedPayload(orderId, TOTAL_AMOUNT, NOW));
     }
 
     public static OrderflowEvent<PaymentAuthorizeFailedPayload> paymentAuthorizeFailed(final UUID orderId, final String reason) {
-        return event(EventDefinitions.PAYMENT_AUTHORIZE_FAILED, EventSourceNames.PAYMENT_SERVICE, orderId,
-                new PaymentAuthorizeFailedPayload(orderId, reason));
+        return event(EventDefinitions.PAYMENT_AUTHORIZE_FAILED, EventSourceNames.PAYMENT_SERVICE, orderId, new PaymentAuthorizeFailedPayload(orderId, reason));
     }
 
     public static OrderflowEvent<PaymentCapturedPayload> paymentCaptured(final UUID orderId) {
-        return event(EventDefinitions.PAYMENT_CAPTURED, EventSourceNames.PAYMENT_SERVICE, orderId,
-                new PaymentCapturedPayload(orderId, TOTAL_AMOUNT, NOW));
+        return event(EventDefinitions.PAYMENT_CAPTURED, EventSourceNames.PAYMENT_SERVICE, orderId, new PaymentCapturedPayload(orderId, TOTAL_AMOUNT, NOW));
     }
 
     public static OrderflowEvent<OrderCompletedPayload> orderCompleted(final UUID orderId) {
-        return event(EventDefinitions.ORDER_COMPLETED, EventSourceNames.ORDER_SERVICE, orderId,
-                new OrderCompletedPayload(orderId, OrchestratorValidTestData.Customer.ID, TOTAL_AMOUNT, NOW));
+        return event(EventDefinitions.ORDER_COMPLETED, EventSourceNames.ORDER_SERVICE, orderId, new OrderCompletedPayload(orderId, OrchestratorValidTestData.Customer.ID, TOTAL_AMOUNT, NOW));
     }
 
     public static OrderflowEvent<PaymentVoidedPayload> paymentVoided(final UUID orderId) {
@@ -78,13 +73,11 @@ public final class SagaEvents {
 
     // Müşterinin iptal isteği (order-service, adım 9a).
     public static OrderflowEvent<CheckoutCancelRequestedPayload> checkoutCancelRequested(final UUID orderId) {
-        return event(EventDefinitions.CHECKOUT_CANCEL_REQUESTED, EventSourceNames.ORDER_SERVICE, orderId,
-                new CheckoutCancelRequestedPayload(orderId, OrchestratorValidTestData.Customer.ID, NOW));
+        return event(EventDefinitions.CHECKOUT_CANCEL_REQUESTED, EventSourceNames.ORDER_SERVICE, orderId, new CheckoutCancelRequestedPayload(orderId, OrchestratorValidTestData.Customer.ID, NOW));
     }
 
     public static OrderflowEvent<OrderCancelledPayload> orderCancelled(final UUID orderId, final String reason) {
-        return event(EventDefinitions.ORDER_CANCELLED, EventSourceNames.ORDER_SERVICE, orderId,
-                new OrderCancelledPayload(orderId, OrchestratorValidTestData.Customer.ID, reason, NOW));
+        return event(EventDefinitions.ORDER_CANCELLED, EventSourceNames.ORDER_SERVICE, orderId, new OrderCancelledPayload(orderId, OrchestratorValidTestData.Customer.ID, reason, NOW));
     }
 
     // Mapper testleri için: payload'ı eksik ya da bozuk bir mesaj. aggregateId zarfta boş olamaz, payload'dan bağımsızdır.
@@ -93,8 +86,17 @@ public final class SagaEvents {
     }
 
     private static <P> OrderflowEvent<P> event(final EventDefinition definition, final String source, final UUID orderId, final P payload) {
-        final EventMetadata metadata = new EventMetadata(UUID.randomUUID(), definition.eventType(), definition.aggregateType(),
-                orderId.toString(), source, "1", NOW, null, null);
+
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.randomUUID())
+                .eventType(definition.eventType())
+                .aggregateType(definition.aggregateType())
+                .aggregateId(orderId.toString())
+                .source(source)
+                .version("1")
+                .occurredAt(NOW)
+                .build();
+
         return new OrderflowEvent<>(metadata, payload);
     }
 }

@@ -32,9 +32,15 @@ public class CheckoutCancelRejectedEventBuilder implements TestDataBuilder<Order
 
     @Override
     public OrderflowEvent<CheckoutCancelRejectedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(UUID.randomUUID(), EventDefinitions.CHECKOUT_CANCEL_REJECTED.eventType(),
-                EventDefinitions.CHECKOUT_CANCEL_REJECTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                NotificationValidTestData.NOW, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.randomUUID())
+                .eventType(EventDefinitions.CHECKOUT_CANCEL_REJECTED.eventType())
+                .aggregateType(EventDefinitions.CHECKOUT_CANCEL_REJECTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(NotificationValidTestData.NOW)
+                .build();
 
         return new OrderflowEvent<>(metadata, CheckoutCancelRejectedPayload.builder()
                 .orderId(orderId)

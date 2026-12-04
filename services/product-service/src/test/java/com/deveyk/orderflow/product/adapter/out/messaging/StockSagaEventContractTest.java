@@ -31,12 +31,15 @@ class StockSagaEventContractTest {
     @DisplayName("stock.reserved zarfı golden JSON sözleşmesiyle (contracts/stock.reserved.v1.json) birebir aynıdır")
     void givenReservation_whenSerializeStockReserved_thenMatchesGoldenContract() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withId(ORDER_ID)
-                .withCreatedAt(OCCURRED_AT).withLastModifiedAt(OCCURRED_AT).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withId(ORDER_ID)
+                .withCreatedAt(OCCURRED_AT)
+                .withLastModifiedAt(OCCURRED_AT)
+                .build();
 
         // When
-        final String json = serialize(EventDefinitions.STOCK_RESERVED, "0198a1b2-0000-7000-8000-00000000e201",
-                StockReservationToPayloadMapper.toReservedPayload(reservation));
+        final String json = serialize(EventDefinitions.STOCK_RESERVED, "0198a1b2-0000-7000-8000-00000000e201", StockReservationToPayloadMapper.toReservedPayload(reservation));
 
         // Then
         GoldenJson.assertMatches("stock.reserved.v1", json);
@@ -49,8 +52,7 @@ class StockSagaEventContractTest {
         final StockRejection rejection = new StockRejection(RejectionReason.INSUFFICIENT_STOCK, ProductValidTestData.Product.PRODUCT_ID);
 
         // When
-        final String json = serialize(EventDefinitions.STOCK_RESERVE_FAILED, "0198a1b2-0000-7000-8000-00000000e202",
-                StockReservationToPayloadMapper.toReserveFailedPayload(ORDER_ID, rejection));
+        final String json = serialize(EventDefinitions.STOCK_RESERVE_FAILED, "0198a1b2-0000-7000-8000-00000000e202", StockReservationToPayloadMapper.toReserveFailedPayload(ORDER_ID, rejection));
 
         // Then
         GoldenJson.assertMatches("stock.reserve.failed.v1", json);
@@ -60,21 +62,33 @@ class StockSagaEventContractTest {
     @DisplayName("stock.released zarfı golden JSON sözleşmesiyle (contracts/stock.released.v1.json) birebir aynıdır")
     void givenReleasedReservation_whenSerializeStockReleased_thenMatchesGoldenContract() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withId(ORDER_ID)
-                .withStatus(ReservationStatus.RELEASED).withCreatedAt(OCCURRED_AT).withLastModifiedAt(RELEASED_AT).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withId(ORDER_ID)
+                .withStatus(ReservationStatus.RELEASED)
+                .withCreatedAt(OCCURRED_AT)
+                .withLastModifiedAt(RELEASED_AT)
+                .build();
 
         // When
-        final String json = serialize(EventDefinitions.STOCK_RELEASED, "0198a1b2-0000-7000-8000-00000000e203",
-                StockReservationToPayloadMapper.toReleasedPayload(reservation));
+        final String json = serialize(EventDefinitions.STOCK_RELEASED, "0198a1b2-0000-7000-8000-00000000e203", StockReservationToPayloadMapper.toReleasedPayload(reservation));
 
         // Then
         GoldenJson.assertMatches("stock.released.v1", json);
     }
 
     private static String serialize(final EventDefinition definition, final String eventId, final Object payload) {
-        final EventMetadata metadata = new EventMetadata(UUID.fromString(eventId), definition.eventType(), definition.aggregateType(),
-                ORDER_ID.value().toString(), EventSourceNames.PRODUCT_SERVICE, "1", OCCURRED_AT,
-                "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.fromString(eventId))
+                .eventType(definition.eventType())
+                .aggregateType(definition.aggregateType())
+                .aggregateId(ORDER_ID.value().toString())
+                .source(EventSourceNames.PRODUCT_SERVICE)
+                .version("1")
+                .occurredAt(OCCURRED_AT)
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
         return JsonMapper.builder().build().writeValueAsString(new OrderflowEvent<>(metadata, payload));
     }
 }

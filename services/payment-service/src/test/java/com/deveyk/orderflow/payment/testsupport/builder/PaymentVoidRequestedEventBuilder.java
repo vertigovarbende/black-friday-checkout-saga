@@ -28,9 +28,15 @@ public class PaymentVoidRequestedEventBuilder implements TestDataBuilder<Orderfl
 
     @Override
     public OrderflowEvent<PaymentVoidRequestedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.PAYMENT_VOID_REQUESTED.eventType(),
-                EventDefinitions.PAYMENT_VOID_REQUESTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                PaymentValidTestData.LATER, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.PAYMENT_VOID_REQUESTED.eventType())
+                .aggregateType(EventDefinitions.PAYMENT_VOID_REQUESTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(PaymentValidTestData.LATER)
+                .build();
 
         return new OrderflowEvent<>(metadata, new PaymentVoidRequestedPayload(orderId));
     }

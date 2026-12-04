@@ -30,12 +30,21 @@ class CheckoutCancelRejectedContractTest {
         final CheckoutSaga saga = new CheckoutSagaBuilder().withValidValues().withId(ORDER_ID).build();
 
         // When
-        final EventMetadata metadata = new EventMetadata(UUID.fromString("0198a1b2-0000-7000-8000-00000000e007"),
-                EventDefinitions.CHECKOUT_CANCEL_REJECTED.eventType(), EventDefinitions.CHECKOUT_CANCEL_REJECTED.aggregateType(),
-                ORDER_ID.value().toString(), EventSourceNames.ORCHESTRATOR_SERVICE, "1", OCCURRED_AT,
-                "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
-        final String json = JsonMapper.builder().build().writeValueAsString(new OrderflowEvent<>(metadata,
-                CheckoutSagaToCheckoutCancelRejectedPayloadMapper.toPayload(saga, CancelRejectionReason.ALREADY_CAPTURED)));
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.fromString("0198a1b2-0000-7000-8000-00000000e007"))
+                .eventType(EventDefinitions.CHECKOUT_CANCEL_REJECTED.eventType())
+                .aggregateType(EventDefinitions.CHECKOUT_CANCEL_REJECTED.aggregateType())
+                .aggregateId(ORDER_ID.value().toString())
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(OCCURRED_AT)
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
+
+        final String json = JsonMapper.builder()
+                .build()
+                .writeValueAsString(new OrderflowEvent<>(metadata,CheckoutSagaToCheckoutCancelRejectedPayloadMapper.toPayload(saga, CancelRejectionReason.ALREADY_CAPTURED)));
 
         // Then
         GoldenJson.assertMatches("checkout.cancel.rejected.v1", json);

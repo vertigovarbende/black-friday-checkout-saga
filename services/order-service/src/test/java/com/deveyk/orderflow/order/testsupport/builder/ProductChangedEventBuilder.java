@@ -57,9 +57,15 @@ public class ProductChangedEventBuilder implements TestDataBuilder<OrderflowEven
 
     @Override
     public OrderflowEvent<ProductChangedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.PRODUCT_CHANGED.eventType(),
-                EventDefinitions.PRODUCT_CHANGED.aggregateType(), String.valueOf(productId), EventSourceNames.PRODUCT_SERVICE, "1",
-                OrderValidTestData.NOW, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.PRODUCT_CHANGED.eventType())
+                .aggregateType(EventDefinitions.PRODUCT_CHANGED.aggregateType())
+                .aggregateId(String.valueOf(productId))
+                .source(EventSourceNames.PRODUCT_SERVICE)
+                .version("1")
+                .occurredAt(OrderValidTestData.NOW)
+                .build();
 
         final ProductChangedPayload payload = ProductChangedPayload.builder()
                 .productId(productId)

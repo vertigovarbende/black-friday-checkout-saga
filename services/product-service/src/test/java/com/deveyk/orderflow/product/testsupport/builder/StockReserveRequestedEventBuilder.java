@@ -25,8 +25,9 @@ public class StockReserveRequestedEventBuilder implements TestDataBuilder<Orderf
     public StockReserveRequestedEventBuilder withValidValues() {
         this.eventId = UUID.randomUUID();
         this.orderId = UUID.randomUUID();
-        this.lines = new ArrayList<>(List.of(line(ProductValidTestData.Product.ID, ProductValidTestData.Order.QUANTITY.value(),
-                MoneyAmount.of(ProductValidTestData.Product.UNIT_PRICE, ProductValidTestData.TRY))));
+        this.lines = new ArrayList<>(List.of(
+                line(ProductValidTestData.Product.ID, ProductValidTestData.Order.QUANTITY.value(), MoneyAmount.of(ProductValidTestData.Product.UNIT_PRICE, ProductValidTestData.TRY))
+        ));
         return this;
     }
 
@@ -55,9 +56,15 @@ public class StockReserveRequestedEventBuilder implements TestDataBuilder<Orderf
 
     @Override
     public OrderflowEvent<StockReserveRequestedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.STOCK_RESERVE_REQUESTED.eventType(),
-                EventDefinitions.STOCK_RESERVE_REQUESTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                ProductValidTestData.NOW, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.STOCK_RESERVE_REQUESTED.eventType())
+                .aggregateType(EventDefinitions.STOCK_RESERVE_REQUESTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(ProductValidTestData.NOW)
+                .build();
 
         return new OrderflowEvent<>(metadata, StockReserveRequestedPayload.builder()
                 .orderId(orderId)

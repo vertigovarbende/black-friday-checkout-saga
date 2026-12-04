@@ -95,8 +95,15 @@ class OutboxEventAdapterIT extends SharedOutboxTestContainerConfiguration {
 
     private static OrderflowEvent<ProbePayload> probeEvent(final String aggregateId) {
         final UUID eventId = UuidV7.next();
-        final EventMetadata metadata = new EventMetadata(eventId, "ProbeCreated", "probe", aggregateId,
-                "probe-service", "1", SharedOutboxTestApplication.NOW, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType("ProbeCreated")
+                .aggregateType("probe")
+                .aggregateId(aggregateId)
+                .source("probe-service")
+                .version("1")
+                .occurredAt(SharedOutboxTestApplication.NOW)
+                .build();
         return new OrderflowEvent<>(metadata, new ProbePayload("hello"));
     }
 }
