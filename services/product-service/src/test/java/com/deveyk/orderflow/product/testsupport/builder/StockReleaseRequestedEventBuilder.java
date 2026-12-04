@@ -28,9 +28,15 @@ public class StockReleaseRequestedEventBuilder implements TestDataBuilder<Orderf
 
     @Override
     public OrderflowEvent<StockReleaseRequestedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.STOCK_RELEASE_REQUESTED.eventType(),
-                EventDefinitions.STOCK_RELEASE_REQUESTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                ProductValidTestData.LATER, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.STOCK_RELEASE_REQUESTED.eventType())
+                .aggregateType(EventDefinitions.STOCK_RELEASE_REQUESTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(ProductValidTestData.LATER)
+                .build();
 
         return new OrderflowEvent<>(metadata, new StockReleaseRequestedPayload(orderId));
     }

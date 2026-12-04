@@ -35,17 +35,28 @@ class CheckoutCancelRequestedContractTest {
                 .build();
 
         // When
-        final String json = serialize(EventDefinitions.CHECKOUT_CANCEL_REQUESTED,
-                OrderToCheckoutCancelRequestedPayloadMapper.toPayload(order, REQUESTED_AT));
+        final String json = serialize(EventDefinitions.CHECKOUT_CANCEL_REQUESTED, OrderToCheckoutCancelRequestedPayloadMapper.toPayload(order, REQUESTED_AT));
 
         // Then
         GoldenJson.assertMatches("checkout.cancel.requested.v1", json);
     }
 
     private static String serialize(final EventDefinition definition, final Object payload) {
-        final EventMetadata metadata = new EventMetadata(UUID.fromString("0198a1b2-0000-7000-8000-00000000e006"), definition.eventType(),
-                definition.aggregateType(), ORDER_ID.value().toString(), EventSourceNames.ORDER_SERVICE, "1", REQUESTED_AT,
-                "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
-        return JsonMapper.builder().build().writeValueAsString(new OrderflowEvent<>(metadata, payload));
+
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.fromString("0198a1b2-0000-7000-8000-00000000e006"))
+                .eventType(definition.eventType())
+                .aggregateType(definition.aggregateType())
+                .aggregateId(ORDER_ID.value().toString())
+                .source(EventSourceNames.ORDER_SERVICE)
+                .version("1")
+                .occurredAt(REQUESTED_AT)
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
+
+        return JsonMapper.builder()
+                .build()
+                .writeValueAsString(new OrderflowEvent<>(metadata, payload));
     }
 }

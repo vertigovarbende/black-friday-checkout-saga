@@ -46,9 +46,15 @@ public class PaymentAuthorizeRequestedEventBuilder implements TestDataBuilder<Or
 
     @Override
     public OrderflowEvent<PaymentAuthorizeRequestedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.PAYMENT_AUTHORIZE_REQUESTED.eventType(),
-                EventDefinitions.PAYMENT_AUTHORIZE_REQUESTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                PaymentValidTestData.NOW, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.PAYMENT_AUTHORIZE_REQUESTED.eventType())
+                .aggregateType(EventDefinitions.PAYMENT_AUTHORIZE_REQUESTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(PaymentValidTestData.NOW)
+                .build();
 
         return new OrderflowEvent<>(metadata, PaymentAuthorizeRequestedPayload.builder()
                 .orderId(orderId)

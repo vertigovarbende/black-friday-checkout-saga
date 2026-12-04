@@ -35,8 +35,7 @@ class OrderSagaEventContractTest {
         final Order order = order(OrderStatus.COMPLETED, null);
 
         // When
-        final String json = serialize(EventDefinitions.ORDER_COMPLETED, "0198a1b2-0000-7000-8000-00000000e002",
-                OrderToOrderCompletedPayloadMapper.toPayload(order));
+        final String json = serialize(EventDefinitions.ORDER_COMPLETED, "0198a1b2-0000-7000-8000-00000000e002", OrderToOrderCompletedPayloadMapper.toPayload(order));
 
         // Then
         GoldenJson.assertMatches("order.completed.v1", json);
@@ -49,8 +48,7 @@ class OrderSagaEventContractTest {
         final Order order = order(OrderStatus.CANCELLED, CancellationReason.INSUFFICIENT_STOCK);
 
         // When
-        final String json = serialize(EventDefinitions.ORDER_CANCELLED, "0198a1b2-0000-7000-8000-00000000e005",
-                OrderToOrderCancelledPayloadMapper.toPayload(order));
+        final String json = serialize(EventDefinitions.ORDER_CANCELLED, "0198a1b2-0000-7000-8000-00000000e005", OrderToOrderCancelledPayloadMapper.toPayload(order));
 
         // Then
         GoldenJson.assertMatches("order.cancelled.v1", json);
@@ -71,9 +69,21 @@ class OrderSagaEventContractTest {
     }
 
     private static String serialize(final EventDefinition definition, final String eventId, final Object payload) {
-        final EventMetadata metadata = new EventMetadata(UUID.fromString(eventId), definition.eventType(), definition.aggregateType(),
-                ORDER_ID.value().toString(), EventSourceNames.ORDER_SERVICE, "1", CLOSED_AT,
-                "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
-        return JsonMapper.builder().build().writeValueAsString(new OrderflowEvent<>(metadata, payload));
+
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.fromString(eventId))
+                .eventType(definition.eventType())
+                .aggregateType(definition.aggregateType())
+                .aggregateId(ORDER_ID.value().toString())
+                .source(EventSourceNames.ORDER_SERVICE)
+                .version("1")
+                .occurredAt(CLOSED_AT)
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
+
+        return JsonMapper.builder()
+                .build()
+                .writeValueAsString(new OrderflowEvent<>(metadata, payload));
     }
 }

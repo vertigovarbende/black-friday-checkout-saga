@@ -35,9 +35,16 @@ public class OrderCompleteRequestedEventBuilder implements TestDataBuilder<Order
 
     @Override
     public OrderflowEvent<OrderCompleteRequestedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.ORDER_COMPLETE_REQUESTED.eventType(),
-                EventDefinitions.ORDER_COMPLETE_REQUESTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                OrderValidTestData.NOW, null, correlationId);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.ORDER_COMPLETE_REQUESTED.eventType())
+                .aggregateType(EventDefinitions.ORDER_COMPLETE_REQUESTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(OrderValidTestData.NOW)
+                .correlationId(correlationId)
+                .build();
 
         return new OrderflowEvent<>(metadata, new OrderCompleteRequestedPayload(orderId));
     }

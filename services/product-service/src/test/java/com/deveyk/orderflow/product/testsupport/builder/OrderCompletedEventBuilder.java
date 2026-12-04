@@ -31,9 +31,15 @@ public class OrderCompletedEventBuilder implements TestDataBuilder<OrderflowEven
 
     @Override
     public OrderflowEvent<OrderCompletedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.ORDER_COMPLETED.eventType(),
-                EventDefinitions.ORDER_COMPLETED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORDER_SERVICE, "1",
-                ProductValidTestData.LATER, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.ORDER_COMPLETED.eventType())
+                .aggregateType(EventDefinitions.ORDER_COMPLETED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORDER_SERVICE)
+                .version("1")
+                .occurredAt(ProductValidTestData.LATER)
+                .build();
 
         return new OrderflowEvent<>(metadata, OrderCompletedPayload.builder()
                 .orderId(orderId)

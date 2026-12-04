@@ -23,15 +23,23 @@ class InboxMessageTest {
     @DisplayName("Zarfın metadata'sından consumer ile birlikte kurulur")
     void givenEventMetadata_whenOf_thenFieldsFromMetadata() {
         // Given
-        final EventMetadata metadata = new EventMetadata(EVENT_ID, "ProbeChanged", "probe", "probe-1", "probe-service",
-                "1", Instant.parse("2026-11-27T10:00:00Z"), "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(EVENT_ID)
+                .eventType("ProbeChanged")
+                .aggregateType("probe")
+                .aggregateId("probe-1")
+                .source("probe-service")
+                .version("1")
+                .occurredAt(Instant.parse("2026-11-27T10:00:00Z"))
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
 
         // When
         final InboxMessage message = InboxMessage.of("order-service", metadata);
 
         // Then
-        assertThat(message).isEqualTo(new InboxMessage("order-service", EVENT_ID, "ProbeChanged", "probe-1",
-                "black-friday-checkout-1"));
+        assertThat(message).isEqualTo(new InboxMessage("order-service", EVENT_ID, "ProbeChanged", "probe-1", "black-friday-checkout-1"));
     }
 
     @ParameterizedTest(name = "{0}")

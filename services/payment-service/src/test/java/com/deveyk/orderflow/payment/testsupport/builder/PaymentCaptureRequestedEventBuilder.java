@@ -28,9 +28,15 @@ public class PaymentCaptureRequestedEventBuilder implements TestDataBuilder<Orde
 
     @Override
     public OrderflowEvent<PaymentCaptureRequestedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.PAYMENT_CAPTURE_REQUESTED.eventType(),
-                EventDefinitions.PAYMENT_CAPTURE_REQUESTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                PaymentValidTestData.LATER, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.PAYMENT_CAPTURE_REQUESTED.eventType())
+                .aggregateType(EventDefinitions.PAYMENT_CAPTURE_REQUESTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(PaymentValidTestData.LATER)
+                .build();
 
         return new OrderflowEvent<>(metadata, new PaymentCaptureRequestedPayload(orderId));
     }

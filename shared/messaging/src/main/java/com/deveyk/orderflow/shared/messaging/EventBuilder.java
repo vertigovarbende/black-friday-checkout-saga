@@ -61,7 +61,17 @@ public class EventBuilder {
             final String traceId = traceContextProvider.currentTraceId().orElse(null);
             final String correlationId = Optional.ofNullable(MDC.get(MdcKeys.CORRELATION_ID)).orElse(traceId);
 
-            final EventMetadata metadata = new EventMetadata(UuidV7.next(), definition.eventType(), definition.aggregateType(), aggregateId, source, SCHEMA_VERSION, clock.instant(), traceId, correlationId);
+            final EventMetadata metadata = EventMetadata.builder()
+                    .eventId(UuidV7.next())
+                    .eventType(definition.eventType())
+                    .aggregateType(definition.aggregateType())
+                    .aggregateId(aggregateId)
+                    .source(source)
+                    .version(SCHEMA_VERSION)
+                    .occurredAt(clock.instant())
+                    .traceId(traceId)
+                    .correlationId(correlationId)
+                    .build();
 
             return new OrderflowEvent<>(metadata, payload);
         }

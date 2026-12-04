@@ -32,9 +32,15 @@ public class OrderCancelledEventBuilder implements TestDataBuilder<OrderflowEven
 
     @Override
     public OrderflowEvent<OrderCancelledPayload> build() {
-        final EventMetadata metadata = new EventMetadata(UUID.randomUUID(), EventDefinitions.ORDER_CANCELLED.eventType(),
-                EventDefinitions.ORDER_CANCELLED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORDER_SERVICE, "1",
-                NotificationValidTestData.NOW, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.randomUUID())
+                .eventType(EventDefinitions.ORDER_CANCELLED.eventType())
+                .aggregateType(EventDefinitions.ORDER_CANCELLED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORDER_SERVICE)
+                .version("1")
+                .occurredAt(NotificationValidTestData.NOW)
+                .build();
 
         return new OrderflowEvent<>(metadata, OrderCancelledPayload.builder()
                 .orderId(orderId)

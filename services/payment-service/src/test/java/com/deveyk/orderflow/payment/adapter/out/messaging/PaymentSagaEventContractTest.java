@@ -32,8 +32,7 @@ class PaymentSagaEventContractTest {
         final Payment payment = payment(PaymentStatus.AUTHORIZED, OCCURRED_AT);
 
         // When
-        final String json = serialize(EventDefinitions.PAYMENT_AUTHORIZED, "0198a1b2-0000-7000-8000-00000000e301",
-                PaymentToPayloadMapper.toAuthorizedPayload(payment));
+        final String json = serialize(EventDefinitions.PAYMENT_AUTHORIZED, "0198a1b2-0000-7000-8000-00000000e301", PaymentToPayloadMapper.toAuthorizedPayload(payment));
 
         // Then
         GoldenJson.assertMatches("payment.authorized.v1", json);
@@ -57,8 +56,7 @@ class PaymentSagaEventContractTest {
         final Payment payment = payment(PaymentStatus.CAPTURED, CHANGED_AT);
 
         // When
-        final String json = serialize(EventDefinitions.PAYMENT_CAPTURED, "0198a1b2-0000-7000-8000-00000000e303",
-                PaymentToPayloadMapper.toCapturedPayload(payment));
+        final String json = serialize(EventDefinitions.PAYMENT_CAPTURED, "0198a1b2-0000-7000-8000-00000000e303", PaymentToPayloadMapper.toCapturedPayload(payment));
 
         // Then
         GoldenJson.assertMatches("payment.captured.v1", json);
@@ -71,22 +69,34 @@ class PaymentSagaEventContractTest {
         final Payment payment = payment(PaymentStatus.VOIDED, CHANGED_AT);
 
         // When
-        final String json = serialize(EventDefinitions.PAYMENT_VOIDED, "0198a1b2-0000-7000-8000-00000000e304",
-                PaymentToPayloadMapper.toVoidedPayload(payment));
+        final String json = serialize(EventDefinitions.PAYMENT_VOIDED, "0198a1b2-0000-7000-8000-00000000e304", PaymentToPayloadMapper.toVoidedPayload(payment));
 
         // Then
         GoldenJson.assertMatches("payment.voided.v1", json);
     }
 
     private static Payment payment(final PaymentStatus status, final Instant lastModifiedAt) {
-        return new PaymentBuilder().withValidValues().withId(ORDER_ID).withStatus(status)
-                .withCreatedAt(OCCURRED_AT).withLastModifiedAt(lastModifiedAt).build();
+        return new PaymentBuilder()
+                .withValidValues()
+                .withId(ORDER_ID)
+                .withStatus(status)
+                .withCreatedAt(OCCURRED_AT)
+                .withLastModifiedAt(lastModifiedAt)
+                .build();
     }
 
     private static String serialize(final EventDefinition definition, final String eventId, final Object payload) {
-        final EventMetadata metadata = new EventMetadata(UUID.fromString(eventId), definition.eventType(), definition.aggregateType(),
-                ORDER_ID.value().toString(), EventSourceNames.PAYMENT_SERVICE, "1", OCCURRED_AT,
-                "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(UUID.fromString(eventId))
+                .eventType(definition.eventType())
+                .aggregateType(definition.aggregateType())
+                .aggregateId(ORDER_ID.value().toString())
+                .source(EventSourceNames.PAYMENT_SERVICE)
+                .version("1")
+                .occurredAt(OCCURRED_AT)
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
         return JsonMapper.builder().build().writeValueAsString(new OrderflowEvent<>(metadata, payload));
     }
 }

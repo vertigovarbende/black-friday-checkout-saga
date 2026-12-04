@@ -37,9 +37,15 @@ public class OrderCancelRequestedEventBuilder implements TestDataBuilder<Orderfl
 
     @Override
     public OrderflowEvent<OrderCancelRequestedPayload> build() {
-        final EventMetadata metadata = new EventMetadata(eventId, EventDefinitions.ORDER_CANCEL_REQUESTED.eventType(),
-                EventDefinitions.ORDER_CANCEL_REQUESTED.aggregateType(), String.valueOf(orderId), EventSourceNames.ORCHESTRATOR_SERVICE, "1",
-                OrderValidTestData.NOW, null, null);
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(eventId)
+                .eventType(EventDefinitions.ORDER_CANCEL_REQUESTED.eventType())
+                .aggregateType(EventDefinitions.ORDER_CANCEL_REQUESTED.aggregateType())
+                .aggregateId(String.valueOf(orderId))
+                .source(EventSourceNames.ORCHESTRATOR_SERVICE)
+                .version("1")
+                .occurredAt(OrderValidTestData.NOW)
+                .build();
 
         return new OrderflowEvent<>(metadata, new OrderCancelRequestedPayload(orderId, reason));
     }
