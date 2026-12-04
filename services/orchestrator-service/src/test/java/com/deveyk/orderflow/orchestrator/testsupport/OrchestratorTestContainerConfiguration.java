@@ -3,16 +3,19 @@ package com.deveyk.orderflow.orchestrator.testsupport;
 import com.deveyk.orderflow.shared.testsupport.LogTrackerConfiguration;
 import com.deveyk.orderflow.shared.testsupport.container.OrderflowContainers;
 import com.deveyk.orderflow.shared.testsupport.messaging.MessagePublisher;
+import com.deveyk.orderflow.shared.testsupport.web.OrderflowMockMvc;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -21,8 +24,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Duration;
 import java.util.List;
 
-// REST API yok: MockMvc yerine sadece DB ve Kafka. messagePublisher dinlenen topic'lere mesaj gönderir.
+// DB, Kafka ve saga'nın okuma endpoint'i (adım 9b-2) için MockMvc. messagePublisher dinlenen topic'lere mesaj gönderir.
 @SpringBootTest
+@AutoConfigureMockMvc
 @AutoConfigureTracing
 @Import({OrchestratorDatabaseCleaner.class, OrchestratorTestTopicConfiguration.class})
 public abstract class OrchestratorTestContainerConfiguration extends LogTrackerConfiguration {
@@ -57,6 +61,8 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
 
     protected MessagePublisher messagePublisher;
 
+    protected OrderflowMockMvc orderflowMockMvc;
+
     @BeforeEach
     void cleanDatabase() {
         databaseCleaner.clean();
@@ -68,6 +74,11 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
                 .atMost(LISTENER_ASSIGNMENT_TIMEOUT)
                 .until(() -> registry.getListenerContainers().stream()
                         .allMatch(container -> container.getAssignedPartitions() != null && !container.getAssignedPartitions().isEmpty()));
+    }
+
+    @BeforeEach
+    void setUpOrderflowMockMvc(@Autowired final MockMvc mockMvc) {
+        orderflowMockMvc = new OrderflowMockMvc(mockMvc);
     }
 
     @BeforeEach
