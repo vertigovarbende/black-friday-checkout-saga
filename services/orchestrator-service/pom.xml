@@ -47,7 +47,12 @@
             <groupId>com.deveyk.orderflow</groupId>
             <artifactId>shared-kafka</artifactId>
         </dependency>
-        <!-- REST API yok; sadece actuator'ın HTTP uçları (health, prometheus) için. -->
+        <!-- GlobalExceptionHandler, ErrorResponse: saga'nın okuma endpoint'i (adım 9b-2) -->
+        <dependency>
+            <groupId>com.deveyk.orderflow</groupId>
+            <artifactId>shared-web</artifactId>
+        </dependency>
+        <!-- Saga'nın salt okunur endpoint'i (adım 9b-2) ve actuator'ın HTTP uçları (health, prometheus). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -102,6 +107,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- @AutoConfigureTracing: testlerde tracing varsayılan olarak kapalı; IT'lerde açık, export kapalı (07 §5) -->
