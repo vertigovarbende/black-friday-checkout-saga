@@ -61,37 +61,64 @@ class NotificationTest {
     @DisplayName("Ret sebepsiz iptal reddi bildirimi NTF_008, ret sebepli başka tip NTF_009")
     void givenRejectionReasonMismatch_whenCreate_thenRejected() {
         // When / Then
-        assertRejected(() -> Notification.cancelRejected(ORDER_ID, CUSTOMER_ID, null, NOW),
-                NotificationErrorCode.REJECTION_REASON_REQUIRED);
-        assertRejected(() -> new NotificationBuilder().withValidValues().withRejectionReason(CancelRejectionReason.ALREADY_COMPLETED).build(),
-                NotificationErrorCode.REJECTION_REASON_NOT_ALLOWED);
-        assertRejected(() -> new NotificationBuilder().withValidValues().withCancellation(CancellationReason.SAGA_TIMEOUT)
-                        .withRejectionReason(CancelRejectionReason.ALREADY_CAPTURED).build(),
-                NotificationErrorCode.REJECTION_REASON_NOT_ALLOWED);
+        assertRejected(NotificationErrorCode.REJECTION_REASON_REQUIRED, () -> Notification.cancelRejected(ORDER_ID, CUSTOMER_ID, null, NOW));
+
+        assertRejected(NotificationErrorCode.REJECTION_REASON_NOT_ALLOWED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withRejectionReason(CancelRejectionReason.ALREADY_COMPLETED)
+                .build());
+
+        assertRejected(NotificationErrorCode.REJECTION_REASON_NOT_ALLOWED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withCancellation(CancellationReason.SAGA_TIMEOUT)
+                .withRejectionReason(CancelRejectionReason.ALREADY_CAPTURED)
+                .build());
     }
 
     @Test
     @DisplayName("Sebepsiz iptal bildirimi NTF_005, sebepli tamamlanma bildirimi NTF_006")
     void givenReasonMismatch_whenCreate_thenRejected() {
         // When / Then
-        assertRejected(() -> Notification.orderCancelled(ORDER_ID, CUSTOMER_ID, null, NOW),
-                NotificationErrorCode.CANCELLATION_REASON_REQUIRED);
-        assertRejected(() -> new NotificationBuilder().withValidValues().withCancellationReason(CancellationReason.SAGA_TIMEOUT).build(),
-                NotificationErrorCode.CANCELLATION_REASON_NOT_ALLOWED);
+        assertRejected(NotificationErrorCode.CANCELLATION_REASON_REQUIRED, () -> Notification.orderCancelled(ORDER_ID, CUSTOMER_ID, null, NOW));
+
+        assertRejected(NotificationErrorCode.CANCELLATION_REASON_NOT_ALLOWED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withCancellationReason(CancellationReason.SAGA_TIMEOUT)
+                .build());
     }
 
     @Test
     @DisplayName("Kimlik, sipariş, müşteri, tip ve zaman zorunludur")
     void givenMissingField_whenRehydrate_thenRejected() {
         // When / Then
-        assertRejected(() -> new NotificationBuilder().withValidValues().withId(null).build(), NotificationErrorCode.NOTIFICATION_ID_REQUIRED);
-        assertRejected(() -> new NotificationBuilder().withValidValues().withOrderId(null).build(), NotificationErrorCode.ORDER_REQUIRED);
-        assertRejected(() -> new NotificationBuilder().withValidValues().withCustomerId(null).build(), NotificationErrorCode.CUSTOMER_REQUIRED);
-        assertRejected(() -> new NotificationBuilder().withValidValues().withType(null).build(), NotificationErrorCode.NOTIFICATION_TYPE_REQUIRED);
-        assertRejected(() -> new NotificationBuilder().withValidValues().withNotifiedAt(null).build(), NotificationErrorCode.TIMESTAMP_REQUIRED);
+        assertRejected(NotificationErrorCode.NOTIFICATION_ID_REQUIRED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withId(null)
+                .build());
+
+        assertRejected(NotificationErrorCode.ORDER_REQUIRED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withOrderId(null)
+                .build());
+
+        assertRejected(NotificationErrorCode.CUSTOMER_REQUIRED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withCustomerId(null)
+                .build());
+
+        assertRejected(NotificationErrorCode.NOTIFICATION_TYPE_REQUIRED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withType(null)
+                .build());
+
+        assertRejected(NotificationErrorCode.TIMESTAMP_REQUIRED, () -> new NotificationBuilder()
+                .withValidValues()
+                .withNotifiedAt(null)
+                .build());
     }
 
-    private static void assertRejected(final ThrowingCallable creation, final NotificationErrorCode errorCode) {
+    // Beklenen kod önce, bildirimi kuran lambda sonda: builder zinciri alt alta okunur.
+    private static void assertRejected(final NotificationErrorCode errorCode, final ThrowingCallable creation) {
         assertThatThrownBy(creation)
                 .isInstanceOfSatisfying(DomainValidationException.class, e -> assertThat(e.getErrorCode()).isEqualTo(errorCode));
     }

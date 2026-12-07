@@ -37,7 +37,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import java.util.List;
 import java.util.UUID;
 
-
 @WebMvcTest(OrderController.class)
 class OrderControllerTest extends OrderflowRestControllerTest {
 
@@ -54,6 +53,7 @@ class OrderControllerTest extends OrderflowRestControllerTest {
         final PlaceOrderRequest request = new PlaceOrderRequestBuilder()
                 .withValidValues()
                 .build();
+
         final UUID orderId = OrderId.newId().value();
         Mockito.when(orderFacade.placeOrder(USER_ID, request))
                 .thenReturn(PlaceOrderResponse.builder()

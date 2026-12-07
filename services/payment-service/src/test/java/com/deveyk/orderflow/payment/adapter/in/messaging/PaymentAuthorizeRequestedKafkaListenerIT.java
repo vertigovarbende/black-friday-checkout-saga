@@ -51,7 +51,10 @@ class PaymentAuthorizeRequestedKafkaListenerIT extends PaymentTestContainerConfi
     @DisplayName("Yeterli bakiye: ödeme AUTHORIZED, tutar bloke edilir, payment.authorized outbox'a ve mesaj inbox'a yazılır")
     void givenEnoughFunds_whenAuthorizeRequested_thenAuthorizedAndReplied() {
         // Given
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -76,9 +79,11 @@ class PaymentAuthorizeRequestedKafkaListenerIT extends PaymentTestContainerConfi
     @DisplayName("Cüzdanı olmayan müşteri: ödeme DECLINED, payment.authorize.failed WALLET_NOT_FOUND ile yazılır")
     void givenNoWallet_whenAuthorizeRequested_thenDeclinedWithWalletNotFound() {
         // Given
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
                 .withCustomerId(PaymentValidTestData.OtherCustomer.ID)
                 .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -98,9 +103,11 @@ class PaymentAuthorizeRequestedKafkaListenerIT extends PaymentTestContainerConfi
     @DisplayName("Yetersiz bakiye: ödeme DECLINED, cüzdana dokunulmaz, payment.authorize.failed INSUFFICIENT_FUNDS ile yazılır")
     void givenInsufficientFunds_whenAuthorizeRequested_thenDeclinedAndWalletUntouched() {
         // Given
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
                 .withAmount(MoneyAmount.of(new BigDecimal("1000.01"), PaymentValidTestData.TRY))
                 .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -120,7 +127,10 @@ class PaymentAuthorizeRequestedKafkaListenerIT extends PaymentTestContainerConfi
     @DisplayName("Aynı mesaj (aynı eventId) iki kez gelir: ikincisi inbox'ta atlanır, tek cevap ve tek bloke olur")
     void givenSameEventTwice_whenAuthorizeRequested_thenProcessedOnce() {
         // Given
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -138,12 +148,16 @@ class PaymentAuthorizeRequestedKafkaListenerIT extends PaymentTestContainerConfi
     @DisplayName("Aynı sipariş için yeni eventId'li komut (orchestrator'ın yeniden gönderimi): ikinci bloke olmaz, cevap yeniden yayınlanır")
     void givenRepeatedIntent_whenAuthorizeRequestedAgain_thenReplyRepublishedWithoutHoldingAgain() {
         // Given
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> first = new PaymentAuthorizeRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> first = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(first.payload().orderId());
         messagePublisher.publishEvent(TopicNames.PAYMENT_AUTHORIZE_REQUESTED, first);
         awaitPayment(orderId);
 
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> again = new PaymentAuthorizeRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> again = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
                 .withOrderId(orderId.value())
                 .build();
 
@@ -162,7 +176,11 @@ class PaymentAuthorizeRequestedKafkaListenerIT extends PaymentTestContainerConfi
     @DisplayName("Tutarı olmayan komut retry'sız DLT'ye gider; ödeme, cevap ve inbox kaydı yazılmaz")
     void givenCommandWithoutAmount_whenConsumed_thenDeadLetteredAndNothingWritten() {
         // Given
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder().withValidValues().withAmount(null).build();
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .withAmount(null)
+                .build();
+
         final String orderId = event.payload().orderId().toString();
         final String deadLetterTopic = TopicNames.deadLetter(TopicNames.PAYMENT_AUTHORIZE_REQUESTED, "payment-service");
 

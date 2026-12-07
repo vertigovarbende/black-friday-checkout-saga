@@ -41,7 +41,10 @@ class CheckoutCancelRejectedKafkaListenerIT extends NotificationTestContainerCon
     @DisplayName("checkout.cancel.rejected bildirimi ret sebebiyle kaydeder ve log kanalıyla gönderir; inbox'a işlendi yazılır")
     void givenCancelRejected_whenConsumed_thenNotificationRecordedWithRejectionReason() {
         // Given
-        final OrderflowEvent<CheckoutCancelRejectedPayload> event = new CheckoutCancelRejectedEventBuilder().withValidValues().build();
+        final OrderflowEvent<CheckoutCancelRejectedPayload> event = new CheckoutCancelRejectedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -52,6 +55,7 @@ class CheckoutCancelRejectedKafkaListenerIT extends NotificationTestContainerCon
                 .atMost(TIMEOUT)
                 .until(() -> notificationReadPort.findByOrderIdAndType(orderId, NotificationType.CANCEL_REJECTED), found -> found.isPresent())
                 .orElseThrow();
+
         assertThat(notification.getCustomerId()).isEqualTo(NotificationValidTestData.Customer.CUSTOMER_ID);
         assertThat(notification.getRejectionReason()).contains(CancelRejectionReason.ALREADY_CAPTURED);
 
@@ -63,9 +67,11 @@ class CheckoutCancelRejectedKafkaListenerIT extends NotificationTestContainerCon
     @DisplayName("Bilinmeyen ret sebebi retry'sız DLT'ye gider; bildirim ve inbox kaydı yazılmaz")
     void givenUnknownReason_whenConsumed_thenDeadLettered() {
         // Given
-        final OrderflowEvent<CheckoutCancelRejectedPayload> event = new CheckoutCancelRejectedEventBuilder().withValidValues()
+        final OrderflowEvent<CheckoutCancelRejectedPayload> event = new CheckoutCancelRejectedEventBuilder()
+                .withValidValues()
                 .withReason("TOO_LATE")
                 .build();
+
         final String orderId = event.payload().orderId().toString();
 
         // When / Then

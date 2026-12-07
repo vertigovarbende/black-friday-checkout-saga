@@ -68,7 +68,11 @@ class NotifyCancelRejectedUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("İptal reddi bildirimi zaten varsa ikinci bildirim kaydedilmez ve gönderilmez; ilk kayıt döner")
     void givenExistingNotification_whenHandle_thenSkipped() {
         // Given
-        final Notification existing = new NotificationBuilder().withValidValues().withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED).build();
+        final Notification existing = new NotificationBuilder()
+                .withValidValues()
+                .withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED)
+                .build();
+
         Mockito.when(notificationReadPort.findByOrderIdAndType(ORDER_ID, NotificationType.CANCEL_REJECTED)).thenReturn(Optional.of(existing));
 
         // When

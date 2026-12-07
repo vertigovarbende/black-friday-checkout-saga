@@ -36,14 +36,17 @@ class PaymentSagaEventAdapterIT extends PaymentTestContainerConfiguration {
     @DisplayName("payment.authorized outbox'a tutarıyla yazılır: topic, tip, aggregate = payment / orderId")
     void givenAuthorizedPayment_whenPublishPaymentAuthorized_thenOutboxRow() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withId(new OrderId(UUID.randomUUID())).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withId(new OrderId(UUID.randomUUID()))
+                .build();
 
         // When
         transactionTemplate.executeWithoutResult(status -> paymentSagaEventAdapter.publishPaymentAuthorized(payment));
 
         // Then
-        final OutboxAssert.OutboxRow row = OutboxAssert.of(jdbcTemplate).hasEvent(payment.getId().value().toString(),
-                EventDefinitions.PAYMENT_AUTHORIZED.eventType());
+        final OutboxAssert.OutboxRow row = OutboxAssert.of(jdbcTemplate).hasEvent(payment.getId().value().toString(), EventDefinitions.PAYMENT_AUTHORIZED.eventType());
+
         assertThat(row.topic()).isEqualTo(TopicNames.PAYMENT_AUTHORIZED);
         assertThat(row.aggregateType()).isEqualTo(EventDefinitions.PAYMENT_AUTHORIZED.aggregateType());
         assertThat(JsonPath.<String>read(row.payload(), "$.payload.amount.amount")).isEqualTo(PaymentValidTestData.Order.AMOUNT.toPlainString());
@@ -59,8 +62,7 @@ class PaymentSagaEventAdapterIT extends PaymentTestContainerConfiguration {
         transactionTemplate.executeWithoutResult(status -> paymentSagaEventAdapter.publishPaymentAuthorizeFailed(orderId, DeclineReason.PAYMENT_CLOSED));
 
         // Then
-        final OutboxAssert.OutboxRow row = OutboxAssert.of(jdbcTemplate).hasEvent(orderId.value().toString(),
-                EventDefinitions.PAYMENT_AUTHORIZE_FAILED.eventType());
+        final OutboxAssert.OutboxRow row = OutboxAssert.of(jdbcTemplate).hasEvent(orderId.value().toString(), EventDefinitions.PAYMENT_AUTHORIZE_FAILED.eventType());
         assertThat(row.topic()).isEqualTo(TopicNames.PAYMENT_AUTHORIZE_FAILED);
         assertThat(JsonPath.<String>read(row.payload(), "$.payload.reason")).isEqualTo("PAYMENT_CLOSED");
     }
@@ -69,14 +71,18 @@ class PaymentSagaEventAdapterIT extends PaymentTestContainerConfiguration {
     @DisplayName("payment.captured outbox'a yazılır")
     void givenCapturedPayment_whenPublishPaymentCaptured_thenOutboxRow() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withId(new OrderId(UUID.randomUUID())).withStatus(PaymentStatus.CAPTURED).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withId(new OrderId(UUID.randomUUID()))
+                .withStatus(PaymentStatus.CAPTURED)
+                .build();
 
         // When
         transactionTemplate.executeWithoutResult(status -> paymentSagaEventAdapter.publishPaymentCaptured(payment));
 
         // Then
-        assertThat(OutboxAssert.of(jdbcTemplate).hasEvent(payment.getId().value().toString(),
-                EventDefinitions.PAYMENT_CAPTURED.eventType()).topic()).isEqualTo(TopicNames.PAYMENT_CAPTURED);
+        assertThat(OutboxAssert.of(jdbcTemplate).hasEvent(payment.getId().value().toString(), EventDefinitions.PAYMENT_CAPTURED.eventType()).topic())
+                .isEqualTo(TopicNames.PAYMENT_CAPTURED);
     }
 
     @Test
@@ -89,7 +95,7 @@ class PaymentSagaEventAdapterIT extends PaymentTestContainerConfiguration {
         transactionTemplate.executeWithoutResult(status -> paymentSagaEventAdapter.publishPaymentVoided(payment));
 
         // Then
-        assertThat(OutboxAssert.of(jdbcTemplate).hasEvent(payment.getId().value().toString(),
-                EventDefinitions.PAYMENT_VOIDED.eventType()).topic()).isEqualTo(TopicNames.PAYMENT_VOIDED);
+        assertThat(OutboxAssert.of(jdbcTemplate).hasEvent(payment.getId().value().toString(), EventDefinitions.PAYMENT_VOIDED.eventType()).topic())
+                .isEqualTo(TopicNames.PAYMENT_VOIDED);
     }
 }

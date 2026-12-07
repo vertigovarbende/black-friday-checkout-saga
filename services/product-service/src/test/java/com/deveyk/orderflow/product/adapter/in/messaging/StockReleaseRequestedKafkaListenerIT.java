@@ -13,6 +13,7 @@ import com.deveyk.orderflow.product.testsupport.builder.StockReserveRequestedEve
 import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
+import com.deveyk.orderflow.shared.messaging.contract.stock.StockReleaseRequestedPayload;
 import com.deveyk.orderflow.shared.messaging.contract.stock.StockReserveRequestedPayload;
 import com.deveyk.orderflow.shared.testsupport.messaging.InboxAssert;
 import com.deveyk.orderflow.shared.testsupport.messaging.OutboxAssert;
@@ -46,11 +47,21 @@ class StockReleaseRequestedKafkaListenerIT extends ProductTestContainerConfigura
     void givenReservedStock_whenReleaseRequested_thenReleasedAndReplied() {
         // Given
         final UUID orderId = UUID.randomUUID();
-        messagePublisher.publishEvent(TopicNames.STOCK_RESERVE_REQUESTED, new StockReserveRequestedEventBuilder().withValidValues().withOrderId(orderId).build());
+        final OrderflowEvent<StockReserveRequestedPayload> reserveRequested = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
+
+        messagePublisher.publishEvent(TopicNames.STOCK_RESERVE_REQUESTED, reserveRequested);
         awaitStatus(orderId, ReservationStatus.RESERVED);
 
+        final OrderflowEvent<StockReleaseRequestedPayload> releaseRequested = new StockReleaseRequestedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
+
         // When
-        messagePublisher.publishEvent(TopicNames.STOCK_RELEASE_REQUESTED, new StockReleaseRequestedEventBuilder().withValidValues().withOrderId(orderId).build());
+        messagePublisher.publishEvent(TopicNames.STOCK_RELEASE_REQUESTED, releaseRequested);
 
         // Then
         awaitStatus(orderId, ReservationStatus.RELEASED);
@@ -64,12 +75,20 @@ class StockReleaseRequestedKafkaListenerIT extends ProductTestContainerConfigura
     void givenReleaseBeforeReserve_whenReserveArrivesLate_thenReservationClosed() {
         // Given
         final UUID orderId = UUID.randomUUID();
-        messagePublisher.publishEvent(TopicNames.STOCK_RELEASE_REQUESTED, new StockReleaseRequestedEventBuilder().withValidValues().withOrderId(orderId).build());
+        final OrderflowEvent<StockReleaseRequestedPayload> releaseRequested = new StockReleaseRequestedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
+
+        messagePublisher.publishEvent(TopicNames.STOCK_RELEASE_REQUESTED, releaseRequested);
         final StockReservation closed = awaitStatus(orderId, ReservationStatus.RELEASED);
         assertThat(closed.isClosingRecord()).isTrue();
         OutboxAssert.of(jdbcTemplate).hasEvent(orderId.toString(), EventDefinitions.STOCK_RELEASED.eventType());
 
-        final OrderflowEvent<StockReserveRequestedPayload> lateReserve = new StockReserveRequestedEventBuilder().withValidValues().withOrderId(orderId).build();
+        final OrderflowEvent<StockReserveRequestedPayload> lateReserve = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
 
         // When
         messagePublisher.publishEvent(TopicNames.STOCK_RESERVE_REQUESTED, lateReserve);

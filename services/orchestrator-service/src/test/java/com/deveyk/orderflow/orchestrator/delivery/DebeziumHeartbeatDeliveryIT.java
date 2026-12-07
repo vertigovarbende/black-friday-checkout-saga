@@ -36,8 +36,8 @@ class DebeziumHeartbeatDeliveryIT extends OrchestratorDeliveryTestConfiguration 
                 .atMost(TIMEOUT)
                 .pollInterval(Duration.ofMillis(500))
                 .until(() -> jdbcTemplate.queryForObject(
-                        "SELECT confirmed_flush_lsn >= ?::pg_lsn FROM pg_replication_slots WHERE slot_name = ?",
-                        Boolean.class, walPosition, SLOT_NAME));
+                        "SELECT confirmed_flush_lsn >= ?::pg_lsn FROM pg_replication_slots WHERE slot_name = ?", Boolean.class, walPosition, SLOT_NAME)
+                );
 
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM outbox_event", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM debezium_heartbeat", Integer.class))

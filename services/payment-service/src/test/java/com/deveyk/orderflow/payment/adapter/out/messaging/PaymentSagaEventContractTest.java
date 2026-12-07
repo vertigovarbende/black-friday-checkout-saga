@@ -86,6 +86,7 @@ class PaymentSagaEventContractTest {
     }
 
     private static String serialize(final EventDefinition definition, final String eventId, final Object payload) {
+
         final EventMetadata metadata = EventMetadata.builder()
                 .eventId(UUID.fromString(eventId))
                 .eventType(definition.eventType())
@@ -97,6 +98,10 @@ class PaymentSagaEventContractTest {
                 .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
                 .correlationId("black-friday-checkout-1")
                 .build();
-        return JsonMapper.builder().build().writeValueAsString(new OrderflowEvent<>(metadata, payload));
+
+        return JsonMapper.builder()
+                .build()
+                .writeValueAsString(new OrderflowEvent<>(metadata, payload));
+
     }
 }

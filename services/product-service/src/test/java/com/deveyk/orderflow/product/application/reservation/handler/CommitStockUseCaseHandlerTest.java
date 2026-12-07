@@ -61,8 +61,16 @@ class CommitStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("RESERVED rezervasyon commit edilir ve ayrılan stok depodan düşer")
     void givenReserved_whenHandle_thenCommittedAndStockDeducted() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(2).build();
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(2)
+                .build();
+
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.of(reservation));
         Mockito.when(productReadPort.findAllByIdsAsMap(Set.of(PRODUCT_ID))).thenReturn(Map.of(PRODUCT_ID, product));
 
@@ -80,7 +88,11 @@ class CommitStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Zaten COMMITTED ise hiçbir şey kaydedilmez")
     void givenCommitted_whenHandle_thenNothingSaved() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.COMMITTED).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withStatus(ReservationStatus.COMMITTED)
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.of(reservation));
         Mockito.when(productReadPort.findAllByIdsAsMap(Set.of(PRODUCT_ID))).thenReturn(Map.of());
 

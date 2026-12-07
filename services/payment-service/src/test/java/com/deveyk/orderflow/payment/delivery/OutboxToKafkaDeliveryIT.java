@@ -26,7 +26,10 @@ class OutboxToKafkaDeliveryIT extends PaymentDeliveryTestConfiguration {
     @DisplayName("Kafka'dan gelen authorize komutunun cevabı (payment.authorized) Debezium ile Kafka'ya döner: key orderId")
     void givenAuthorizeCommand_whenProcessedAndRelayed_thenPaymentAuthorizedOnTopic() {
         // Given
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> command = new PaymentAuthorizeRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> command = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final String orderId = command.payload().orderId().toString();
 
         try (MessageProbe probe = messageProbe(TopicNames.PAYMENT_AUTHORIZED)) {

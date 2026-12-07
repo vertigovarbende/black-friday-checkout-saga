@@ -52,8 +52,7 @@ class PaymentCommandContractTest {
     @DisplayName("payment.capture.requested golden JSON sözleşmesi (contracts/payment.capture.requested.v1.json) okunur ve use case'e çevrilir")
     void givenGoldenCaptureRequested_whenReadAndMap_thenUseCaseMatches() {
         // When
-        final OrderflowEvent<PaymentCaptureRequestedPayload> event = EVENT_JSON_READER.read(GoldenJson.read("payment.capture.requested.v1"),
-                PaymentCaptureRequestedPayload.class);
+        final OrderflowEvent<PaymentCaptureRequestedPayload> event = EVENT_JSON_READER.read(GoldenJson.read("payment.capture.requested.v1"), PaymentCaptureRequestedPayload.class);
         final CapturePaymentUseCase useCase = PaymentCaptureRequestedPayloadToUseCaseMapper.toUseCase(event.payload());
 
         // Then
@@ -66,8 +65,7 @@ class PaymentCommandContractTest {
     @DisplayName("payment.void.requested golden JSON sözleşmesi (contracts/payment.void.requested.v1.json) okunur ve use case'e çevrilir")
     void givenGoldenVoidRequested_whenReadAndMap_thenUseCaseMatches() {
         // When
-        final OrderflowEvent<PaymentVoidRequestedPayload> event = EVENT_JSON_READER.read(GoldenJson.read("payment.void.requested.v1"),
-                PaymentVoidRequestedPayload.class);
+        final OrderflowEvent<PaymentVoidRequestedPayload> event = EVENT_JSON_READER.read(GoldenJson.read("payment.void.requested.v1"), PaymentVoidRequestedPayload.class);
         final VoidPaymentUseCase useCase = PaymentVoidRequestedPayloadToUseCaseMapper.toUseCase(event.payload());
 
         // Then

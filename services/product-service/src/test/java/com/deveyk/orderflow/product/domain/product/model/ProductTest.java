@@ -24,7 +24,11 @@ class ProductTest {
     @DisplayName("Geçerli alanlarla ürün kurulur; kullanılabilir stok onHand − reserved")
     void givenValidValues_whenRehydrate_thenFieldsAndAvailableStock() {
         // When
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(3).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(3)
+                .build();
 
         // Then
         assertThat(product.getId()).isEqualTo(ProductValidTestData.Product.PRODUCT_ID);
@@ -38,7 +42,11 @@ class ProductTest {
     @DisplayName("Ayrılmış stok eldeki stoktan fazla olamaz")
     void givenReservedAboveOnHand_whenRehydrate_thenRejected() {
         // When / Then
-        assertThatThrownBy(() -> new ProductBuilder().withValidValues().withOnHand(2).withReserved(3).build())
+        assertThatThrownBy(() -> new ProductBuilder()
+                        .withValidValues()
+                        .withOnHand(2)
+                        .withReserved(3)
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ProductErrorCode.RESERVED_EXCEEDS_ON_HAND));
     }
@@ -47,7 +55,10 @@ class ProductTest {
     @DisplayName("Katalog sürümü 1'den başlar")
     void givenCatalogVersionZero_whenRehydrate_thenRejected() {
         // When / Then
-        assertThatThrownBy(() -> new ProductBuilder().withValidValues().withCatalogVersion(0L).build())
+        assertThatThrownBy(() -> new ProductBuilder()
+                        .withValidValues()
+                        .withCatalogVersion(0L)
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ProductErrorCode.CATALOG_VERSION_INVALID));
     }
@@ -57,7 +68,10 @@ class ProductTest {
     @DisplayName("Fiyat sıfırdan büyük olmalı")
     void givenNonPositivePrice_whenRehydrate_thenRejected(final String price) {
         // When / Then
-        assertThatThrownBy(() -> new ProductBuilder().withValidValues().withUnitPrice(new Money(new BigDecimal(price), TRY)).build())
+        assertThatThrownBy(() -> new ProductBuilder()
+                        .withValidValues()
+                        .withUnitPrice(new Money(new BigDecimal(price), TRY))
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ProductErrorCode.UNIT_PRICE_MUST_BE_POSITIVE));
     }
@@ -66,7 +80,10 @@ class ProductTest {
     @DisplayName("Reserve kullanılabilir stoğu azaltır, eldeki stoğa dokunmaz (05 §8: 10 / 3 → kullanılabilir 7)")
     void givenEnoughStock_whenReserve_thenReservedIncreases() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .build();
 
         // When
         product.reserve(new Quantity(3));
@@ -81,7 +98,11 @@ class ProductTest {
     @DisplayName("Kullanılabilirden fazla reserve değişmezi bozar: InsufficientStockException (saga'da bu yol kullanılmaz)")
     void givenNotEnoughStock_whenReserve_thenInsufficientStock() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(5).withReserved(4).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(5)
+                .withReserved(4)
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> product.reserve(new Quantity(2)))
@@ -94,7 +115,11 @@ class ProductTest {
     @DisplayName("Release ayrılan stoğu kullanılabilire geri verir (C2)")
     void givenReservedStock_whenRelease_thenReservedDecreases() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(3).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(3)
+                .build();
 
         // When
         product.release(new Quantity(3));
@@ -108,7 +133,11 @@ class ProductTest {
     @DisplayName("Commit ayrılan stoğu depodan düşer (05 §8: 10 / 3 → 7 / 0)")
     void givenReservedStock_whenCommit_thenOnHandAndReservedDecrease() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(3).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(3)
+                .build();
 
         // When
         product.commit(new Quantity(3));
@@ -122,7 +151,11 @@ class ProductTest {
     @DisplayName("Ayrılandan fazlası release ya da commit edilemez")
     void givenLessReserved_whenReleaseOrCommitMore_thenRejected() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(1).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(1)
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> product.release(new Quantity(2)))
@@ -137,7 +170,12 @@ class ProductTest {
     @DisplayName("Fiyat değişince katalog sürümü artar; optimistic lock sürümüne dokunulmaz")
     void givenNewPrice_whenChangeDetails_thenCatalogVersionIncreases() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withCatalogVersion(3L).withVersion(12L).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withCatalogVersion(3L)
+                .withVersion(12L)
+                .build();
+
         final Money newPrice = new Money(new BigDecimal("279.90"), TRY);
 
         // When
@@ -154,7 +192,9 @@ class ProductTest {
     @DisplayName("Aynı ad ve fiyat değişiklik sayılmaz: katalog sürümü artmaz, product.changed yayınlanmaz")
     void givenSameDetails_whenChangeDetails_thenUnchanged() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
 
         // When
         final boolean changed = product.changeDetails(ProductValidTestData.Product.NAME, new Money(new BigDecimal("249.9"), TRY));
@@ -168,7 +208,9 @@ class ProductTest {
     @DisplayName("Geçersiz ad reddedilir ve ürün değişmez")
     void givenBlankName_whenChangeDetails_thenRejectedAndUnchanged() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> product.changeDetails(" ", ProductValidTestData.Product.UNIT_PRICE_MONEY))

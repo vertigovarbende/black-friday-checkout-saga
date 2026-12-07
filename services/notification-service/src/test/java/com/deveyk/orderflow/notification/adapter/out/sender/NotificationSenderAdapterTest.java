@@ -20,7 +20,9 @@ class NotificationSenderAdapterTest extends OrderflowUnitTest {
     @DisplayName("Tamamlanma bildirimi log kanalına müşteri, sipariş ve metinle yazılır")
     void givenCompletedNotification_whenSend_thenLoggedWithText() {
         // Given
-        final Notification notification = new NotificationBuilder().withValidValues().build();
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .build();
 
         // When
         adapter.send(notification);
@@ -34,7 +36,10 @@ class NotificationSenderAdapterTest extends OrderflowUnitTest {
     @DisplayName("İptal bildiriminin metninde sebep vardır")
     void givenCancelledNotification_whenSend_thenLoggedWithReason() {
         // Given
-        final Notification notification = new NotificationBuilder().withValidValues().withCancellation(CancellationReason.PAYMENT_DECLINED).build();
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .withCancellation(CancellationReason.PAYMENT_DECLINED)
+                .build();
 
         // When
         adapter.send(notification);
@@ -47,7 +52,10 @@ class NotificationSenderAdapterTest extends OrderflowUnitTest {
     @DisplayName("İptal reddi bildiriminin metninde ret sebebi vardır")
     void givenCancelRejectedNotification_whenSend_thenLoggedWithRejectionReason() {
         // Given
-        final Notification notification = new NotificationBuilder().withValidValues().withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED).build();
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED)
+                .build();
 
         // When
         adapter.send(notification);

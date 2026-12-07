@@ -40,8 +40,15 @@ class StockReservationTest {
     @DisplayName("Stok ve fiyat uygunsa RESERVED; her satırın ürünü kadar stok ayrılır")
     void givenEnoughStockAndCurrentPrices_whenRequest_thenReservedAndStockHeld() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).build();
-        final Product second = new ProductBuilder().withValidValues().withSecondProduct().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .build();
+
+        final Product second = new ProductBuilder()
+                .withValidValues()
+                .withSecondProduct()
+                .build();
 
         // When
         final StockReservation reservation = StockReservation.request(ORDER_ID,
@@ -62,8 +69,16 @@ class StockReservationTest {
     @DisplayName("Stok yetmezse exception değil REJECTED (INSUFFICIENT_STOCK) ve hiçbir ürüne dokunulmaz")
     void givenNotEnoughStockOnOneLine_whenRequest_thenRejectedAndNothingHeld() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).build();
-        final Product second = new ProductBuilder().withValidValues().withSecondProduct().withOnHand(1).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .build();
+
+        final Product second = new ProductBuilder()
+                .withValidValues()
+                .withSecondProduct()
+                .withOnHand(1)
+                .build();
 
         // When
         final StockReservation reservation = StockReservation.request(ORDER_ID,
@@ -81,7 +96,10 @@ class StockReservationTest {
     @DisplayName("İstekteki fiyat ürünün güncel fiyatı değilse PRICE_CHANGED (fiyatın kesin kontrolü, 02 §3.1)")
     void givenStalePrice_whenRequest_thenPriceChanged() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
+
         final Money stalePrice = new Money(new BigDecimal("199.90"), TRY);
 
         // When
@@ -111,8 +129,16 @@ class StockReservationTest {
     @DisplayName("Sebeplerin önceliği: bilinmeyen ürün, sonra fiyat, sonra stok; ilk satırdaki stok sorunu ikinci satırdaki fiyat sorununun önüne geçmez")
     void givenStockProblemThenPriceProblem_whenRequest_thenPriceChangedFirst() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(1).build();
-        final Product second = new ProductBuilder().withValidValues().withSecondProduct().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(1)
+                .build();
+
+        final Product second = new ProductBuilder()
+                .withValidValues()
+                .withSecondProduct()
+                .build();
+
         final Money stalePrice = new Money(new BigDecimal("9.99"), TRY);
 
         // When
@@ -128,7 +154,9 @@ class StockReservationTest {
     @DisplayName("Satırsız istek ve aynı ürünün iki satırı reddedilir")
     void givenNoLinesOrDuplicateProduct_whenRequest_thenRejected() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> StockReservation.request(ORDER_ID, List.of(), Map.of(PRODUCT_ID, product), NOW))
@@ -162,8 +190,15 @@ class StockReservationTest {
     @DisplayName("RESERVED release edilince RELEASED olur ve stok kullanılabilire döner")
     void givenReserved_whenRelease_thenReleasedAndStockReturned() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(2).build();
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(2)
+                .build();
+
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .build();
 
         // When
         final boolean released = reservation.release(Map.of(PRODUCT_ID, product), LATER);
@@ -180,7 +215,9 @@ class StockReservationTest {
     @DisplayName("Ayrılmış stok yoksa (RELEASED, REJECTED) hedef zaten sağlanmış: release false döner, hiçbir şey değişmez")
     void givenNothingHeld_whenRelease_thenFalseAndUnchanged(final ReservationStatus status) {
         // Given
-        final StockReservationBuilder builder = new StockReservationBuilder().withValidValues();
+        final StockReservationBuilder builder = new StockReservationBuilder()
+                .withValidValues();
+
         final StockReservation reservation = status == ReservationStatus.REJECTED
                 ? builder.withRejection(RejectionReason.INSUFFICIENT_STOCK).build()
                 : builder.withStatus(ReservationStatus.RELEASED).build();
@@ -198,7 +235,10 @@ class StockReservationTest {
     @DisplayName("COMMITTED rezervasyon release edilemez: hedefe artık gidilemez (DLT)")
     void givenCommitted_whenRelease_thenInvalidState() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.COMMITTED).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withStatus(ReservationStatus.COMMITTED)
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> reservation.release(Map.of(), LATER))
@@ -212,8 +252,15 @@ class StockReservationTest {
     @DisplayName("RESERVED commit edilince COMMITTED olur ve stok depodan düşer")
     void givenReserved_whenCommit_thenCommittedAndStockDeducted() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(2).build();
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(2)
+                .build();
+
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .build();
 
         // When
         final boolean committed = reservation.commit(Map.of(PRODUCT_ID, product), LATER);
@@ -229,7 +276,10 @@ class StockReservationTest {
     @DisplayName("Zaten COMMITTED ise commit false döner (iki kez commit etkisizdir, 05 §8)")
     void givenCommitted_whenCommit_thenFalse() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.COMMITTED).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withStatus(ReservationStatus.COMMITTED)
+                .build();
 
         // When / Then
         assertThat(reservation.commit(Map.of(), LATER)).isFalse();
@@ -240,7 +290,9 @@ class StockReservationTest {
     @DisplayName("RELEASED ve REJECTED commit edilemez (DLT)")
     void givenReleasedOrRejected_whenCommit_thenInvalidState(final ReservationStatus status) {
         // Given
-        final StockReservationBuilder builder = new StockReservationBuilder().withValidValues();
+        final StockReservationBuilder builder = new StockReservationBuilder()
+                .withValidValues();
+
         final StockReservation reservation = status == ReservationStatus.REJECTED
                 ? builder.withRejection(RejectionReason.INSUFFICIENT_STOCK).build()
                 : builder.withStatus(ReservationStatus.RELEASED).build();
@@ -255,10 +307,24 @@ class StockReservationTest {
     @DisplayName("Tekrar gelen reserve isteğinin cevabı: RESERVED / COMMITTED → reserved, REJECTED → kendi sebebi, RELEASED → RESERVATION_CLOSED")
     void givenEachStatus_whenRejectionOfReserveRequest_thenReplyMatchesState() {
         // Given
-        final StockReservation reserved = new StockReservationBuilder().withValidValues().build();
-        final StockReservation committed = new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.COMMITTED).build();
-        final StockReservation rejected = new StockReservationBuilder().withValidValues().withRejection(RejectionReason.PRICE_CHANGED).build();
-        final StockReservation closed = new StockReservationBuilder().withValidValues().withClosingRecord().build();
+        final StockReservation reserved = new StockReservationBuilder()
+                .withValidValues()
+                .build();
+
+        final StockReservation committed = new StockReservationBuilder()
+                .withValidValues()
+                .withStatus(ReservationStatus.COMMITTED)
+                .build();
+
+        final StockReservation rejected = new StockReservationBuilder()
+                .withValidValues()
+                .withRejection(RejectionReason.PRICE_CHANGED)
+                .build();
+
+        final StockReservation closed = new StockReservationBuilder()
+                .withValidValues()
+                .withClosingRecord()
+                .build();
 
         // When / Then
         assertThat(reserved.rejectionOfReserveRequest()).isEmpty();
@@ -273,11 +339,18 @@ class StockReservationTest {
     @DisplayName("REJECTED'ın sebebi olmalı; RESERVATION_CLOSED saklanan bir sebep değildir")
     void givenRejectedWithoutStoredReason_whenRehydrate_thenRejected() {
         // When / Then
-        assertThatThrownBy(() -> new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.REJECTED).build())
+        assertThatThrownBy(() -> new StockReservationBuilder()
+                        .withValidValues()
+                        .withStatus(ReservationStatus.REJECTED)
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(StockReservationErrorCode.REJECTION_REASON_REQUIRED));
-        assertThatThrownBy(() -> new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.REJECTED)
-                .withRejection(StockRejection.reservationClosed()).build())
+
+        assertThatThrownBy(() -> new StockReservationBuilder()
+                        .withValidValues()
+                        .withStatus(ReservationStatus.REJECTED)
+                        .withRejection(StockRejection.reservationClosed())
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(StockReservationErrorCode.REJECTION_REASON_REQUIRED));
     }
@@ -286,8 +359,10 @@ class StockReservationTest {
     @DisplayName("REJECTED olmayan rezervasyonun ret sebebi olamaz")
     void givenReservedWithRejection_whenRehydrate_thenRejected() {
         // When / Then
-        assertThatThrownBy(() -> new StockReservationBuilder().withValidValues()
-                .withRejection(new StockRejection(RejectionReason.INSUFFICIENT_STOCK, PRODUCT_ID)).build())
+        assertThatThrownBy(() -> new StockReservationBuilder()
+                        .withValidValues()
+                        .withRejection(new StockRejection(RejectionReason.INSUFFICIENT_STOCK, PRODUCT_ID))
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(StockReservationErrorCode.REJECTION_REASON_NOT_ALLOWED));
     }
@@ -296,7 +371,10 @@ class StockReservationTest {
     @DisplayName("Satırsız sadece kapanış kaydı (RELEASED) olabilir")
     void givenReservedWithoutLines_whenRehydrate_thenRejected() {
         // When / Then
-        assertThatThrownBy(() -> new StockReservationBuilder().withValidValues().withLines(List.of()).build())
+        assertThatThrownBy(() -> new StockReservationBuilder()
+                        .withValidValues()
+                        .withLines(List.of())
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(StockReservationErrorCode.RESERVATION_LINES_REQUIRED));
     }

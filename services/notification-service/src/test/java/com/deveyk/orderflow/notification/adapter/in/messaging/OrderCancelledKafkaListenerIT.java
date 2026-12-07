@@ -41,9 +41,11 @@ class OrderCancelledKafkaListenerIT extends NotificationTestContainerConfigurati
     @DisplayName("order.cancelled bildirimi sebebiyle kaydeder ve log kanalıyla gönderir; inbox'a işlendi yazılır")
     void givenOrderCancelled_whenConsumed_thenNotificationRecordedWithReason() {
         // Given
-        final OrderflowEvent<OrderCancelledPayload> event = new OrderCancelledEventBuilder().withValidValues()
+        final OrderflowEvent<OrderCancelledPayload> event = new OrderCancelledEventBuilder()
+                .withValidValues()
                 .withReason(CancellationReason.INSUFFICIENT_STOCK.name())
                 .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -54,6 +56,7 @@ class OrderCancelledKafkaListenerIT extends NotificationTestContainerConfigurati
                 .atMost(TIMEOUT)
                 .until(() -> notificationReadPort.findByOrderIdAndType(orderId, NotificationType.ORDER_CANCELLED), found -> found.isPresent())
                 .orElseThrow();
+
         assertThat(notification.getCustomerId()).isEqualTo(NotificationValidTestData.Customer.CUSTOMER_ID);
         assertThat(notification.getCancellationReason()).contains(CancellationReason.INSUFFICIENT_STOCK);
 
@@ -65,9 +68,11 @@ class OrderCancelledKafkaListenerIT extends NotificationTestContainerConfigurati
     @DisplayName("Bilinmeyen iptal sebebi retry'sız DLT'ye gider; bildirim ve inbox kaydı yazılmaz")
     void givenUnknownReason_whenConsumed_thenDeadLettered() {
         // Given
-        final OrderflowEvent<OrderCancelledPayload> event = new OrderCancelledEventBuilder().withValidValues()
+        final OrderflowEvent<OrderCancelledPayload> event = new OrderCancelledEventBuilder()
+                .withValidValues()
                 .withReason("CHANGED_MIND")
                 .build();
+
         final String orderId = event.payload().orderId().toString();
 
         // When / Then

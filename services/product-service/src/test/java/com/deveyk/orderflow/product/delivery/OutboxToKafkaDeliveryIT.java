@@ -57,7 +57,10 @@ class OutboxToKafkaDeliveryIT extends ProductDeliveryTestConfiguration {
     @DisplayName("Kafka'dan gelen reserve komutunun cevabı (stock.reserved) Debezium ile Kafka'ya döner: key orderId")
     void givenReserveCommand_whenProcessedAndRelayed_thenStockReservedOnTopic() {
         // Given
-        final OrderflowEvent<StockReserveRequestedPayload> command = new StockReserveRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<StockReserveRequestedPayload> command = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final String orderId = command.payload().orderId().toString();
 
         try (MessageProbe probe = messageProbe(TopicNames.STOCK_RESERVED)) {

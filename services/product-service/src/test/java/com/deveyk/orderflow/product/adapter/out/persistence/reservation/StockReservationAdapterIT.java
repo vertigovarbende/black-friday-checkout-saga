@@ -1,6 +1,7 @@
 package com.deveyk.orderflow.product.adapter.out.persistence.reservation;
 
 import com.deveyk.orderflow.product.domain.common.model.Quantity;
+import com.deveyk.orderflow.product.domain.product.model.Product;
 import com.deveyk.orderflow.product.domain.reservation.model.OrderId;
 import com.deveyk.orderflow.product.domain.reservation.model.RejectionReason;
 import com.deveyk.orderflow.product.domain.reservation.model.ReservationLine;
@@ -62,8 +63,11 @@ class StockReservationAdapterIT extends ProductTestContainerConfiguration {
     @DisplayName("REJECTED rezervasyon ret sebebi ve ürünüyle okunur")
     void givenRejected_whenCreate_thenReadBackWithRejection() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withId(randomOrderId())
-                .withRejection(RejectionReason.PRICE_CHANGED).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withId(randomOrderId())
+                .withRejection(RejectionReason.PRICE_CHANGED)
+                .build();
 
         // When
         stockReservationAdapter.create(reservation);
@@ -77,7 +81,11 @@ class StockReservationAdapterIT extends ProductTestContainerConfiguration {
     @DisplayName("Kapanış kaydı satırsız RELEASED olarak okunur")
     void givenClosingRecord_whenCreate_thenReadBackWithoutLines() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withId(randomOrderId()).withClosingRecord().build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withId(randomOrderId())
+                .withClosingRecord()
+                .build();
 
         // When
         stockReservationAdapter.create(reservation);
@@ -93,10 +101,21 @@ class StockReservationAdapterIT extends ProductTestContainerConfiguration {
     void givenExistingReservation_whenCreateAgain_thenDataIntegrityViolation() {
         // Given
         final OrderId orderId = randomOrderId();
-        stockReservationAdapter.create(new StockReservationBuilder().withValidValues().withId(orderId).build());
+        final StockReservation existing = new StockReservationBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .build();
+
+        final StockReservation closingRecord = new StockReservationBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .withClosingRecord()
+                .build();
+
+        stockReservationAdapter.create(existing);
 
         // When / Then
-        assertThatThrownBy(() -> stockReservationAdapter.create(new StockReservationBuilder().withValidValues().withId(orderId).withClosingRecord().build()))
+        assertThatThrownBy(() -> stockReservationAdapter.create(closingRecord))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -105,13 +124,22 @@ class StockReservationAdapterIT extends ProductTestContainerConfiguration {
     void givenReadAndReleased_whenUpdate_thenStatusAndVersionUpdated() {
         // Given
         final OrderId orderId = randomOrderId();
-        stockReservationAdapter.create(new StockReservationBuilder().withValidValues().withId(orderId).build());
+        final StockReservation reserved = new StockReservationBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .build();
+
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withReserved(2)
+                .build();
+
+        stockReservationAdapter.create(reserved);
 
         // When
         transactionTemplate.executeWithoutResult(status -> {
             final StockReservation reservation = stockReservationAdapter.findById(orderId).orElseThrow();
-            reservation.release(Map.of(ProductValidTestData.Product.PRODUCT_ID,
-                    new ProductBuilder().withValidValues().withReserved(2).build()), LATER);
+            reservation.release(Map.of(ProductValidTestData.Product.PRODUCT_ID, product), LATER);
             stockReservationAdapter.update(reservation);
         });
 
@@ -128,12 +156,21 @@ class StockReservationAdapterIT extends ProductTestContainerConfiguration {
     void givenConcurrentUpdate_whenUpdateStaleCopy_thenOptimisticLockFailure() {
         // Given
         final OrderId orderId = randomOrderId();
-        stockReservationAdapter.create(new StockReservationBuilder().withValidValues().withId(orderId).build());
+        final StockReservation reserved = new StockReservationBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .build();
+
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withReserved(2)
+                .build();
+
+        stockReservationAdapter.create(reserved);
         final StockReservation stale = stockReservationAdapter.findById(orderId).orElseThrow();
         transactionTemplate.executeWithoutResult(status -> {
             final StockReservation current = stockReservationAdapter.findById(orderId).orElseThrow();
-            current.commit(Map.of(ProductValidTestData.Product.PRODUCT_ID,
-                    new ProductBuilder().withValidValues().withReserved(2).build()), LATER);
+            current.commit(Map.of(ProductValidTestData.Product.PRODUCT_ID, product), LATER);
             stockReservationAdapter.update(current);
         });
 

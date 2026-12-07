@@ -49,7 +49,10 @@ class StockReserveRequestedKafkaListenerIT extends ProductTestContainerConfigura
     @DisplayName("Yeterli stok: rezervasyon RESERVED, ürünün reserved'ı artar, stock.reserved outbox'a ve mesaj inbox'a yazılır")
     void givenEnoughStock_whenReserveRequested_thenReservedAndReplied() {
         // Given
-        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -73,10 +76,12 @@ class StockReserveRequestedKafkaListenerIT extends ProductTestContainerConfigura
     void givenInsufficientStock_whenReserveRequested_thenRejectedAndFailedReplied() {
         // Given
         final int moreThanOnHand = ProductValidTestData.Product.ON_HAND.value() + 1;
-        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder()
+                .withValidValues()
                 .withLines(List.of(StockReserveRequestedEventBuilder.line(ProductValidTestData.Product.ID, moreThanOnHand,
                         MoneyAmount.of(ProductValidTestData.Product.UNIT_PRICE, ProductValidTestData.TRY))))
                 .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -95,7 +100,10 @@ class StockReserveRequestedKafkaListenerIT extends ProductTestContainerConfigura
     @DisplayName("Aynı mesaj (aynı eventId) iki kez gelir: ikincisi inbox'ta atlanır, tek cevap ve tek ayırma olur")
     void givenSameEventTwice_whenReserveRequested_thenProcessedOnce() {
         // Given
-        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(event.payload().orderId());
 
         // When
@@ -113,12 +121,16 @@ class StockReserveRequestedKafkaListenerIT extends ProductTestContainerConfigura
     @DisplayName("Aynı sipariş için yeni eventId'li komut (orchestrator'ın yeniden gönderimi): durum değişmez, cevap yeniden yayınlanır")
     void givenRepeatedIntent_whenReserveRequestedAgain_thenReplyRepublishedWithoutReservingAgain() {
         // Given
-        final OrderflowEvent<StockReserveRequestedPayload> first = new StockReserveRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<StockReserveRequestedPayload> first = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(first.payload().orderId());
         messagePublisher.publishEvent(TopicNames.STOCK_RESERVE_REQUESTED, first);
         awaitReservation(orderId);
 
-        final OrderflowEvent<StockReserveRequestedPayload> again = new StockReserveRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<StockReserveRequestedPayload> again = new StockReserveRequestedEventBuilder()
+                .withValidValues()
                 .withOrderId(orderId.value())
                 .build();
 
@@ -137,7 +149,11 @@ class StockReserveRequestedKafkaListenerIT extends ProductTestContainerConfigura
     @DisplayName("Satırları olmayan komut retry'sız DLT'ye gider; rezervasyon, cevap ve inbox kaydı yazılmaz")
     void givenCommandWithoutLines_whenConsumed_thenDeadLetteredAndNothingWritten() {
         // Given
-        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder().withValidValues().withLines(null).build();
+        final OrderflowEvent<StockReserveRequestedPayload> event = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .withLines(null)
+                .build();
+
         final String orderId = event.payload().orderId().toString();
         final String deadLetterTopic = TopicNames.deadLetter(TopicNames.STOCK_RESERVE_REQUESTED, "product-service");
 

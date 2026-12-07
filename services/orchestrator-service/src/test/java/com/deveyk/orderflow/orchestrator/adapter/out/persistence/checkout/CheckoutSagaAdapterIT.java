@@ -226,7 +226,11 @@ class CheckoutSagaAdapterIT extends OrchestratorTestContainerConfiguration {
     }
 
     private static CheckoutSaga sagaWithDeadline(final OrderId orderId, final Instant deadline) {
-        return new CheckoutSagaBuilder().withValidValues().withId(orderId).withStepDeadline(deadline).build();
+        return new CheckoutSagaBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .withStepDeadline(deadline)
+                .build();
     }
 
     // CheckoutSagaScenarios'un getirebildiği bütün durumlar; hepsi aynı siparişin saga'sı (her test DB'yi temizler).

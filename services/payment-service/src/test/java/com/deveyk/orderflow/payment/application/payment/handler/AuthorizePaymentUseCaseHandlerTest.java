@@ -3,6 +3,7 @@ package com.deveyk.orderflow.payment.application.payment.handler;
 import com.deveyk.orderflow.payment.application.payment.port.PaymentReadPort;
 import com.deveyk.orderflow.payment.application.payment.port.PaymentSagaEventPort;
 import com.deveyk.orderflow.payment.application.payment.port.PaymentSavePort;
+import com.deveyk.orderflow.payment.application.payment.usecase.AuthorizePaymentUseCase;
 import com.deveyk.orderflow.payment.application.wallet.port.WalletReadPort;
 import com.deveyk.orderflow.payment.application.wallet.port.WalletSavePort;
 import com.deveyk.orderflow.payment.domain.common.model.CustomerId;
@@ -61,12 +62,19 @@ class AuthorizePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Bakiye yeterliyse ödeme AUTHORIZED kaydedilir, tutar bloke edilir ve payment.authorized yayınlanır")
     void givenEnoughFunds_whenHandle_thenAuthorizedSavedAndReplied() {
         // Given
-        final Wallet wallet = new WalletBuilder().withValidValues().build();
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.empty());
         Mockito.when(walletReadPort.findById(CUSTOMER_ID)).thenReturn(Optional.of(wallet));
 
+        final AuthorizePaymentUseCase useCase = new AuthorizePaymentUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        final Payment payment = handler.handle(new AuthorizePaymentUseCaseBuilder().withValidValues().build());
+        final Payment payment = handler.handle(useCase);
 
         // Then
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AUTHORIZED);
@@ -84,8 +92,12 @@ class AuthorizePaymentUseCaseHandlerTest extends OrderflowUnitTest {
         Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.empty());
         Mockito.when(walletReadPort.findById(CUSTOMER_ID)).thenReturn(Optional.empty());
 
+        final AuthorizePaymentUseCase useCase = new AuthorizePaymentUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        final Payment payment = handler.handle(new AuthorizePaymentUseCaseBuilder().withValidValues().build());
+        final Payment payment = handler.handle(useCase);
 
         // Then
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.DECLINED);
@@ -98,12 +110,20 @@ class AuthorizePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Bakiye yetmezse DECLINED kaydedilir, bloke edilmez ve payment.authorize.failed (INSUFFICIENT_FUNDS) yayınlanır")
     void givenNotEnoughFunds_whenHandle_thenDeclinedAndWalletUntouched() {
         // Given
-        final Wallet wallet = new WalletBuilder().withValidValues().withBalance("100.00").build();
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .withBalance("100.00")
+                .build();
+
         Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.empty());
         Mockito.when(walletReadPort.findById(CUSTOMER_ID)).thenReturn(Optional.of(wallet));
 
+        final AuthorizePaymentUseCase useCase = new AuthorizePaymentUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        final Payment payment = handler.handle(new AuthorizePaymentUseCaseBuilder().withValidValues().build());
+        final Payment payment = handler.handle(useCase);
 
         // Then
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.DECLINED);
@@ -115,11 +135,18 @@ class AuthorizePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Ödeme zaten varsa (aynı niyet, yeni eventId) hiçbir şey değişmez, cevap yeniden yayınlanır")
     void givenExistingPayment_whenHandle_thenReplyPublishedAgainWithoutChanges() {
         // Given
-        final Payment existing = new PaymentBuilder().withValidValues().build();
+        final Payment existing = new PaymentBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.of(existing));
 
+        final AuthorizePaymentUseCase useCase = new AuthorizePaymentUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        handler.handle(new AuthorizePaymentUseCaseBuilder().withValidValues().build());
+        handler.handle(useCase);
 
         // Then
         Mockito.verify(paymentSagaEventPort).publishPaymentAuthorized(existing);
@@ -130,11 +157,19 @@ class AuthorizePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Void authorize'dan önce geldiyse (kapanış kaydı) cüzdana dokunulmaz, PAYMENT_CLOSED ile reddedilir")
     void givenClosingRecord_whenHandle_thenPaymentClosedWithoutTouchingWallet() {
         // Given
-        final Payment closed = new PaymentBuilder().withValidValues().withClosingRecord().build();
+        final Payment closed = new PaymentBuilder()
+                .withValidValues()
+                .withClosingRecord()
+                .build();
+
         Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.of(closed));
 
+        final AuthorizePaymentUseCase useCase = new AuthorizePaymentUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        handler.handle(new AuthorizePaymentUseCaseBuilder().withValidValues().build());
+        handler.handle(useCase);
 
         // Then
         Mockito.verify(paymentSagaEventPort).publishPaymentAuthorizeFailed(ORDER_ID, DeclineReason.PAYMENT_CLOSED);

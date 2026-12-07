@@ -5,6 +5,7 @@ import com.deveyk.orderflow.product.application.product.port.ProductSavePort;
 import com.deveyk.orderflow.product.application.reservation.port.StockReservationReadPort;
 import com.deveyk.orderflow.product.application.reservation.port.StockReservationSavePort;
 import com.deveyk.orderflow.product.application.reservation.port.StockSagaEventPort;
+import com.deveyk.orderflow.product.application.reservation.usecase.ReserveStockUseCase;
 import com.deveyk.orderflow.product.domain.common.model.ProductId;
 import com.deveyk.orderflow.product.domain.common.model.Quantity;
 import com.deveyk.orderflow.product.domain.product.model.Product;
@@ -65,12 +66,20 @@ class ReserveStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Stok yeterliyse rezervasyon RESERVED kaydedilir, ürünün stoğu ayrılır ve stock.reserved yayınlanır")
     void givenEnoughStock_whenHandle_thenReservedSavedAndReplied() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.empty());
         Mockito.when(productReadPort.findAllByIdsAsMap(List.of(PRODUCT_ID))).thenReturn(Map.of(PRODUCT_ID, product));
 
+        final ReserveStockUseCase useCase = new ReserveStockUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        final StockReservation reservation = handler.handle(new ReserveStockUseCaseBuilder().withValidValues().build());
+        final StockReservation reservation = handler.handle(useCase);
 
         // Then
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.RESERVED);
@@ -85,12 +94,20 @@ class ReserveStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Stok yetmezse REJECTED kaydedilir, stok değişmez ve stock.reserve.failed (INSUFFICIENT_STOCK) yayınlanır")
     void givenNotEnoughStock_whenHandle_thenRejectedSavedAndFailureReplied() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(1).build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(1)
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.empty());
         Mockito.when(productReadPort.findAllByIdsAsMap(List.of(PRODUCT_ID))).thenReturn(Map.of(PRODUCT_ID, product));
 
+        final ReserveStockUseCase useCase = new ReserveStockUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        final StockReservation reservation = handler.handle(new ReserveStockUseCaseBuilder().withValidValues().build());
+        final StockReservation reservation = handler.handle(useCase);
 
         // Then
         final ArgumentCaptor<StockReservation> created = ArgumentCaptor.forClass(StockReservation.class);
@@ -105,11 +122,18 @@ class ReserveStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Rezervasyon zaten varsa (aynı niyet, yeni eventId) hiçbir şey değişmez, cevap yeniden yayınlanır")
     void givenExistingReservation_whenHandle_thenReplyPublishedAgainWithoutChanges() {
         // Given
-        final StockReservation existing = new StockReservationBuilder().withValidValues().build();
+        final StockReservation existing = new StockReservationBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.of(existing));
 
+        final ReserveStockUseCase useCase = new ReserveStockUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        handler.handle(new ReserveStockUseCaseBuilder().withValidValues().build());
+        handler.handle(useCase);
 
         // Then
         Mockito.verify(stockSagaEventPort).publishStockReserved(existing);
@@ -120,11 +144,19 @@ class ReserveStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Release reserve'den önce geldiyse (kapanış kaydı) stoğa dokunulmaz, RESERVATION_CLOSED ile reddedilir")
     void givenClosingRecord_whenHandle_thenReservationClosedWithoutTouchingStock() {
         // Given
-        final StockReservation closed = new StockReservationBuilder().withValidValues().withClosingRecord().build();
+        final StockReservation closed = new StockReservationBuilder()
+                .withValidValues()
+                .withClosingRecord()
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.of(closed));
 
+        final ReserveStockUseCase useCase = new ReserveStockUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        handler.handle(new ReserveStockUseCaseBuilder().withValidValues().build());
+        handler.handle(useCase);
 
         // Then
         Mockito.verify(stockSagaEventPort).publishStockReserveFailed(ORDER_ID, StockRejection.reservationClosed());

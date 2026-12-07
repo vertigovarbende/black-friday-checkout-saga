@@ -16,6 +16,7 @@ import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
 import com.deveyk.orderflow.shared.messaging.contract.payment.PaymentAuthorizeRequestedPayload;
+import com.deveyk.orderflow.shared.messaging.contract.payment.PaymentCaptureRequestedPayload;
 import com.deveyk.orderflow.shared.messaging.contract.payment.PaymentVoidRequestedPayload;
 import com.deveyk.orderflow.shared.testsupport.messaging.InboxAssert;
 import com.deveyk.orderflow.shared.testsupport.messaging.MessageProbe;
@@ -53,7 +54,8 @@ class PaymentVoidRequestedKafkaListenerIT extends PaymentTestContainerConfigurat
     void givenAuthorizedPayment_whenVoidRequested_thenVoidedAndHoldReleased() {
         // Given
         final OrderId orderId = paymentIn(PaymentStatus.AUTHORIZED);
-        final OrderflowEvent<PaymentVoidRequestedPayload> event = new PaymentVoidRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<PaymentVoidRequestedPayload> event = new PaymentVoidRequestedEventBuilder()
+                .withValidValues()
                 .withOrderId(orderId.value())
                 .build();
 
@@ -75,7 +77,10 @@ class PaymentVoidRequestedKafkaListenerIT extends PaymentTestContainerConfigurat
     @DisplayName("Authorize'dan önce gelen void kapanış kaydı açar; sonra gelen authorize cüzdana dokunmaz, PAYMENT_CLOSED ile reddedilir")
     void givenVoidBeforeAuthorize_whenAuthorizeArrivesLate_thenClosedAndWalletUntouched() {
         // Given
-        final OrderflowEvent<PaymentVoidRequestedPayload> voidEvent = new PaymentVoidRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<PaymentVoidRequestedPayload> voidEvent = new PaymentVoidRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final OrderId orderId = new OrderId(voidEvent.payload().orderId());
         messagePublisher.publishEvent(TopicNames.PAYMENT_VOID_REQUESTED, voidEvent);
 
@@ -83,7 +88,8 @@ class PaymentVoidRequestedKafkaListenerIT extends PaymentTestContainerConfigurat
         assertThat(closed.isClosingRecord()).isTrue();
         OutboxAssert.of(jdbcTemplate).hasEvent(orderId.value().toString(), EventDefinitions.PAYMENT_VOIDED.eventType());
 
-        final OrderflowEvent<PaymentAuthorizeRequestedPayload> lateAuthorize = new PaymentAuthorizeRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<PaymentAuthorizeRequestedPayload> lateAuthorize = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
                 .withOrderId(orderId.value())
                 .build();
 
@@ -105,9 +111,11 @@ class PaymentVoidRequestedKafkaListenerIT extends PaymentTestContainerConfigurat
     void givenCapturedPayment_whenVoidRequested_thenDeadLetteredAndStillCaptured() {
         // Given
         final OrderId orderId = paymentIn(PaymentStatus.CAPTURED);
-        final OrderflowEvent<PaymentVoidRequestedPayload> event = new PaymentVoidRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<PaymentVoidRequestedPayload> event = new PaymentVoidRequestedEventBuilder()
+                .withValidValues()
                 .withOrderId(orderId.value())
                 .build();
+
         final String deadLetterTopic = TopicNames.deadLetter(TopicNames.PAYMENT_VOID_REQUESTED, "payment-service");
 
         try (MessageProbe probe = MessageProbe.on(KAFKA.getBootstrapServers(), deadLetterTopic)) {
@@ -129,15 +137,27 @@ class PaymentVoidRequestedKafkaListenerIT extends PaymentTestContainerConfigurat
     // AUTHORIZED ya da CAPTURED bir ödeme: komutlar Kafka'dan, gerçek akışla.
     private OrderId paymentIn(final PaymentStatus status) {
         final OrderId orderId = new OrderId(UUID.randomUUID());
-        messagePublisher.publishEvent(TopicNames.PAYMENT_AUTHORIZE_REQUESTED,
-                new PaymentAuthorizeRequestedEventBuilder().withValidValues().withOrderId(orderId.value()).build());
+
+        OrderflowEvent<PaymentAuthorizeRequestedPayload> authorizeRequestedEvent = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId.value())
+                .build();
+
+
+        messagePublisher.publishEvent(TopicNames.PAYMENT_AUTHORIZE_REQUESTED, authorizeRequestedEvent);
         awaitStatus(orderId, PaymentStatus.AUTHORIZED);
 
         if (status == PaymentStatus.CAPTURED) {
-            messagePublisher.publishEvent(TopicNames.PAYMENT_CAPTURE_REQUESTED,
-                    new PaymentCaptureRequestedEventBuilder().withValidValues().withOrderId(orderId.value()).build());
+
+            OrderflowEvent<PaymentCaptureRequestedPayload> paymentCaptureRequestedEvent =  new PaymentCaptureRequestedEventBuilder()
+                    .withValidValues()
+                    .withOrderId(orderId.value())
+                    .build();
+
+            messagePublisher.publishEvent(TopicNames.PAYMENT_CAPTURE_REQUESTED, paymentCaptureRequestedEvent);
             awaitStatus(orderId, PaymentStatus.CAPTURED);
         }
+
         return orderId;
     }
 

@@ -35,7 +35,10 @@ class PaymentAdapterIT extends PaymentTestContainerConfiguration {
     @DisplayName("AUTHORIZED ödeme müşterisi, tutarı ve zamanıyla kaydedilip okunur")
     void givenAuthorized_whenCreate_thenReadBack() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withId(randomOrderId()).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withId(randomOrderId())
+                .build();
 
         // When
         paymentAdapter.create(payment);
@@ -54,7 +57,11 @@ class PaymentAdapterIT extends PaymentTestContainerConfiguration {
     @DisplayName("DECLINED ödeme ret sebebiyle okunur")
     void givenDeclined_whenCreate_thenReadBackWithReason() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withId(randomOrderId()).withDecline(DeclineReason.WALLET_NOT_FOUND).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withId(randomOrderId())
+                .withDecline(DeclineReason.WALLET_NOT_FOUND)
+                .build();
 
         // When
         paymentAdapter.create(payment);
@@ -84,7 +91,12 @@ class PaymentAdapterIT extends PaymentTestContainerConfiguration {
     void givenExistingPayment_whenCreateAgain_thenDataIntegrityViolation() {
         // Given
         final OrderId orderId = randomOrderId();
-        paymentAdapter.create(new PaymentBuilder().withValidValues().withId(orderId).build());
+        final Payment existing = new PaymentBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .build();
+
+        paymentAdapter.create(existing);
 
         // When / Then
         assertThatThrownBy(() -> paymentAdapter.create(Payment.closed(orderId, NOW)))
@@ -96,7 +108,12 @@ class PaymentAdapterIT extends PaymentTestContainerConfiguration {
     void givenReadAndCaptured_whenUpdate_thenStatusAndVersionUpdated() {
         // Given
         final OrderId orderId = randomOrderId();
-        paymentAdapter.create(new PaymentBuilder().withValidValues().withId(orderId).build());
+        final Payment authorized = new PaymentBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .build();
+
+        paymentAdapter.create(authorized);
 
         // When
         transactionTemplate.executeWithoutResult(status -> {
@@ -118,7 +135,12 @@ class PaymentAdapterIT extends PaymentTestContainerConfiguration {
     void givenConcurrentUpdate_whenUpdateStaleCopy_thenOptimisticLockFailure() {
         // Given
         final OrderId orderId = randomOrderId();
-        paymentAdapter.create(new PaymentBuilder().withValidValues().withId(orderId).build());
+        final Payment authorized = new PaymentBuilder()
+                .withValidValues()
+                .withId(orderId)
+                .build();
+
+        paymentAdapter.create(authorized);
         final Payment stale = paymentAdapter.findById(orderId).orElseThrow();
         transactionTemplate.executeWithoutResult(status -> {
             final Payment current = paymentAdapter.findById(orderId).orElseThrow();
@@ -133,7 +155,10 @@ class PaymentAdapterIT extends PaymentTestContainerConfiguration {
 
     // Ödemenin blokesini taşıyan cüzdan (sadece domain kuralı için; cüzdan tablosuna yazılmaz).
     private static Wallet heldWallet() {
-        return new WalletBuilder().withValidValues().withHeld(PaymentValidTestData.Order.AMOUNT_MONEY).build();
+        return new WalletBuilder()
+                .withValidValues()
+                .withHeld(PaymentValidTestData.Order.AMOUNT_MONEY)
+                .build();
     }
 
     private static OrderId randomOrderId() {

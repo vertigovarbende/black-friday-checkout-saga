@@ -19,7 +19,11 @@ class PaymentAuthorizeRequestedPayloadToUseCaseMapperTest {
     @DisplayName("customerId alanı olmayan komut MSG_002 olur (retry'sız DLT)")
     void givenNoCustomer_whenToUseCase_thenFieldMissing() {
         // Given
-        final PaymentAuthorizeRequestedPayload payload = new PaymentAuthorizeRequestedEventBuilder().withValidValues().withCustomerId(null).build().payload();
+        final PaymentAuthorizeRequestedPayload payload = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .withCustomerId(null)
+                .build()
+                .payload();
 
         // When / Then
         assertThatThrownBy(() -> PaymentAuthorizeRequestedPayloadToUseCaseMapper.toUseCase(payload))
@@ -32,7 +36,11 @@ class PaymentAuthorizeRequestedPayloadToUseCaseMapperTest {
     @DisplayName("Tutarı olmayan komut MSG_002 olur")
     void givenNoAmount_whenToUseCase_thenFieldMissing() {
         // Given
-        final PaymentAuthorizeRequestedPayload payload = new PaymentAuthorizeRequestedEventBuilder().withValidValues().withAmount(null).build().payload();
+        final PaymentAuthorizeRequestedPayload payload = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .withAmount(null)
+                .build()
+                .payload();
 
         // When / Then
         assertThatThrownBy(() -> PaymentAuthorizeRequestedPayloadToUseCaseMapper.toUseCase(payload))
@@ -46,8 +54,11 @@ class PaymentAuthorizeRequestedPayloadToUseCaseMapperTest {
     @DisplayName("Sayı olmayan tutar ya da ISO olmayan para birimi MSG_003 olur")
     void givenUnparsableAmount_whenToUseCase_thenInvalidField(final String amount, final String currency) {
         // Given
-        final PaymentAuthorizeRequestedPayload payload = new PaymentAuthorizeRequestedEventBuilder().withValidValues()
-                .withAmount(new MoneyAmount(amount, currency)).build().payload();
+        final PaymentAuthorizeRequestedPayload payload = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .withAmount(new MoneyAmount(amount, currency))
+                .build()
+                .payload();
 
         // When / Then
         assertThatThrownBy(() -> PaymentAuthorizeRequestedPayloadToUseCaseMapper.toUseCase(payload))

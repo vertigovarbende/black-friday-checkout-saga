@@ -65,8 +65,15 @@ class CapturePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("AUTHORIZED ödeme capture edilir, ödeme ve cüzdan kaydedilir, payment.captured yayınlanır")
     void givenAuthorized_whenHandle_thenCapturedSavedAndReplied() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().build();
-        final Wallet wallet = new WalletBuilder().withValidValues().withHeld("514.80").build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .build();
+
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .withHeld("514.80")
+                .build();
+
         Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.of(payment));
         Mockito.when(walletReadPort.findById(CUSTOMER_ID)).thenReturn(Optional.of(wallet));
 
@@ -85,7 +92,11 @@ class CapturePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Zaten CAPTURED ise cüzdan okunmaz, bir şey kaydedilmez, cevap yeniden yayınlanır")
     void givenCaptured_whenHandle_thenReplyPublishedAgainWithoutChanges() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withStatus(PaymentStatus.CAPTURED).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withStatus(PaymentStatus.CAPTURED)
+                .build();
+
         Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.of(payment));
 
         // When
@@ -111,8 +122,12 @@ class CapturePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("VOIDED ödeme capture edilemez: InvalidPaymentStateException, cevap yok")
     void givenVoided_whenHandle_thenInvalidStateAndNoReply() {
         // Given
-        Mockito.when(paymentReadPort.findById(ORDER_ID))
-                .thenReturn(Optional.of(new PaymentBuilder().withValidValues().withStatus(PaymentStatus.VOIDED).build()));
+        final Payment voided = new PaymentBuilder()
+                .withValidValues()
+                .withStatus(PaymentStatus.VOIDED)
+                .build();
+
+        Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.of(voided));
 
         // When / Then
         assertThatThrownBy(() -> handler.handle(USE_CASE)).isInstanceOf(InvalidPaymentStateException.class);
@@ -123,7 +138,11 @@ class CapturePaymentUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Blokesi olan ödemenin cüzdanı yoksa WalletNotFoundException")
     void givenAuthorizedWithoutWallet_whenHandle_thenWalletNotFound() {
         // Given
-        Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.of(new PaymentBuilder().withValidValues().build()));
+        final Payment authorized = new PaymentBuilder()
+                .withValidValues()
+                .build();
+
+        Mockito.when(paymentReadPort.findById(ORDER_ID)).thenReturn(Optional.of(authorized));
         Mockito.when(walletReadPort.findById(CUSTOMER_ID)).thenReturn(Optional.empty());
 
         // When / Then
