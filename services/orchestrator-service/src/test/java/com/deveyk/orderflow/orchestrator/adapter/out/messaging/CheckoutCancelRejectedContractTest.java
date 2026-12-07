@@ -27,7 +27,10 @@ class CheckoutCancelRejectedContractTest {
     @DisplayName("checkout.cancel.rejected zarfı golden JSON sözleşmesiyle (contracts/checkout.cancel.rejected.v1.json) birebir aynıdır")
     void givenRejectedCancelRequest_whenSerializeCheckoutCancelRejected_thenMatchesGoldenContract() {
         // Given
-        final CheckoutSaga saga = new CheckoutSagaBuilder().withValidValues().withId(ORDER_ID).build();
+        final CheckoutSaga saga = new CheckoutSagaBuilder()
+                .withValidValues()
+                .withId(ORDER_ID)
+                .build();
 
         // When
         final EventMetadata metadata = EventMetadata.builder()

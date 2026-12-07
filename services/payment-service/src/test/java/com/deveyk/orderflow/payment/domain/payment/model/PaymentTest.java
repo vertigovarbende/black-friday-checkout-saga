@@ -28,7 +28,9 @@ class PaymentTest {
     @DisplayName("Bakiye yeterliyse AUTHORIZED; tutar cüzdanda bloke edilir")
     void givenEnoughFunds_whenRequest_thenAuthorizedAndHeld() {
         // Given
-        final Wallet wallet = new WalletBuilder().withValidValues().build();
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .build();
 
         // When
         final Payment payment = Payment.request(ORDER_ID, PaymentValidTestData.Customer.CUSTOMER_ID, tryAmount("514.80"), wallet, NOW);
@@ -58,7 +60,10 @@ class PaymentTest {
     @DisplayName("Kullanılabilir bakiye yetmezse INSUFFICIENT_FUNDS ile DECLINED; cüzdana dokunulmaz")
     void givenNotEnoughFunds_whenRequest_thenDeclinedAndWalletUntouched() {
         // Given
-        final Wallet wallet = new WalletBuilder().withValidValues().withHeld("600.00").build();
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .withHeld("600.00")
+                .build();
 
         // When
         final Payment payment = Payment.request(ORDER_ID, PaymentValidTestData.Customer.CUSTOMER_ID, tryAmount("514.80"), wallet, NOW);
@@ -73,7 +78,10 @@ class PaymentTest {
     @DisplayName("Başka müşterinin cüzdanıyla ödeme açılamaz")
     void givenOtherCustomersWallet_whenRequest_thenWalletOwnerMismatch() {
         // Given
-        final Wallet wallet = new WalletBuilder().withValidValues().withId(PaymentValidTestData.OtherCustomer.CUSTOMER_ID).build();
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .withId(PaymentValidTestData.OtherCustomer.CUSTOMER_ID)
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> Payment.request(ORDER_ID, PaymentValidTestData.Customer.CUSTOMER_ID, tryAmount("514.80"), wallet, NOW))
@@ -97,7 +105,10 @@ class PaymentTest {
     @DisplayName("AUTHORIZED ve CAPTURED ödemeye gelen authorize'ın cevabı payment.authorized'dır")
     void givenHeldOrCaptured_whenDeclineOfAuthorizeRequest_thenEmpty(final PaymentStatus status) {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withStatus(status).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withStatus(status)
+                .build();
 
         // When / Then
         assertThat(payment.declineOfAuthorizeRequest()).isEmpty();
@@ -107,7 +118,10 @@ class PaymentTest {
     @DisplayName("DECLINED ödemeye gelen authorize kendi ret sebebiyle cevaplanır")
     void givenDeclined_whenDeclineOfAuthorizeRequest_thenOwnReason() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withDecline(DeclineReason.INSUFFICIENT_FUNDS).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withDecline(DeclineReason.INSUFFICIENT_FUNDS)
+                .build();
 
         // When / Then
         assertThat(payment.declineOfAuthorizeRequest()).contains(DeclineReason.INSUFFICIENT_FUNDS);
@@ -132,8 +146,14 @@ class PaymentTest {
     @DisplayName("AUTHORIZED ödeme capture edilir: CAPTURED, bloke bakiyeden düşer")
     void givenAuthorized_whenCapture_thenCapturedAndWalletCharged() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().build();
-        final Wallet wallet = new WalletBuilder().withValidValues().withHeld("514.80").build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .build();
+
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .withHeld("514.80")
+                .build();
 
         // When
         final boolean changed = payment.capture(wallet, LATER);
@@ -150,7 +170,10 @@ class PaymentTest {
     @DisplayName("Zaten CAPTURED ödeme için capture bir şey değiştirmez (cevap yeniden yayınlanır)")
     void givenCaptured_whenCapture_thenNothingChanges() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withStatus(PaymentStatus.CAPTURED).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withStatus(PaymentStatus.CAPTURED)
+                .build();
 
         // When / Then
         assertThat(payment.capture(null, LATER)).isFalse();
@@ -162,7 +185,9 @@ class PaymentTest {
     @DisplayName("VOIDED ve DECLINED ödeme capture edilemez: InvalidPaymentStateException (DLT)")
     void givenNotHeld_whenCapture_thenInvalidState(final PaymentStatus status) {
         // Given
-        final PaymentBuilder builder = new PaymentBuilder().withValidValues();
+        final PaymentBuilder builder = new PaymentBuilder()
+                .withValidValues();
+
         final Payment payment = (status == PaymentStatus.DECLINED ? builder.withDecline(DeclineReason.INSUFFICIENT_FUNDS) : builder.withStatus(status)).build();
 
         // When / Then
@@ -173,7 +198,9 @@ class PaymentTest {
     @DisplayName("Blokesi olan ödeme cüzdansız capture edilemez; durumu değişmez")
     void givenAuthorizedWithoutWallet_whenCapture_thenWalletRequiredAndUnchanged() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> payment.capture(null, LATER))
@@ -188,8 +215,14 @@ class PaymentTest {
     @DisplayName("AUTHORIZED ödeme void edilir: VOIDED, bloke kalkar")
     void givenAuthorized_whenVoidHold_thenVoidedAndHoldReleased() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().build();
-        final Wallet wallet = new WalletBuilder().withValidValues().withHeld("514.80").build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .build();
+
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .withHeld("514.80")
+                .build();
 
         // When
         final boolean changed = payment.voidHold(wallet, LATER);
@@ -205,9 +238,20 @@ class PaymentTest {
     @Test
     @DisplayName("Blokesi olmayan ödeme (VOIDED, DECLINED, kapanış kaydı) için void hedefi zaten sağlanmıştır")
     void givenNoHold_whenVoidHold_thenNothingChanges() {
+        // Given
+        final Payment voided = new PaymentBuilder()
+                .withValidValues()
+                .withStatus(PaymentStatus.VOIDED)
+                .build();
+
+        final Payment declined = new PaymentBuilder()
+                .withValidValues()
+                .withDecline(DeclineReason.WALLET_NOT_FOUND)
+                .build();
+
         // When / Then
-        assertThat(new PaymentBuilder().withValidValues().withStatus(PaymentStatus.VOIDED).build().voidHold(null, LATER)).isFalse();
-        assertThat(new PaymentBuilder().withValidValues().withDecline(DeclineReason.WALLET_NOT_FOUND).build().voidHold(null, LATER)).isFalse();
+        assertThat(voided.voidHold(null, LATER)).isFalse();
+        assertThat(declined.voidHold(null, LATER)).isFalse();
         assertThat(Payment.closed(ORDER_ID, NOW).voidHold(null, LATER)).isFalse();
     }
 
@@ -215,7 +259,10 @@ class PaymentTest {
     @DisplayName("CAPTURED ödeme void edilemez: InvalidPaymentStateException (DLT)")
     void givenCaptured_whenVoidHold_thenInvalidState() {
         // Given
-        final Payment payment = new PaymentBuilder().withValidValues().withStatus(PaymentStatus.CAPTURED).build();
+        final Payment payment = new PaymentBuilder()
+                .withValidValues()
+                .withStatus(PaymentStatus.CAPTURED)
+                .build();
 
         // When / Then
         assertThatThrownBy(() -> payment.voidHold(null, LATER)).isInstanceOf(InvalidPaymentStateException.class);
@@ -227,7 +274,11 @@ class PaymentTest {
     @DisplayName("Müşterisiz, tutarsız kayıt sadece VOIDED olabilir")
     void givenClosingRecordNotVoided_whenRehydrate_thenClosingRecordMismatch() {
         // When / Then
-        assertThatThrownBy(() -> new PaymentBuilder().withValidValues().withClosingRecord().withStatus(PaymentStatus.AUTHORIZED).build())
+        assertThatThrownBy(() -> new PaymentBuilder()
+                        .withValidValues()
+                        .withClosingRecord()
+                        .withStatus(PaymentStatus.AUTHORIZED)
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PaymentErrorCode.CLOSING_RECORD_MISMATCH));
     }
@@ -236,10 +287,17 @@ class PaymentTest {
     @DisplayName("DECLINED ödemenin saklanan bir sebebi olmalı; PAYMENT_CLOSED saklanmaz")
     void givenDeclinedWithoutStoredReason_whenRehydrate_thenDeclineReasonRequired() {
         // When / Then
-        assertThatThrownBy(() -> new PaymentBuilder().withValidValues().withStatus(PaymentStatus.DECLINED).build())
+        assertThatThrownBy(() -> new PaymentBuilder()
+                        .withValidValues()
+                        .withStatus(PaymentStatus.DECLINED)
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PaymentErrorCode.DECLINE_REASON_REQUIRED));
-        assertThatThrownBy(() -> new PaymentBuilder().withValidValues().withDecline(DeclineReason.PAYMENT_CLOSED).build())
+
+        assertThatThrownBy(() -> new PaymentBuilder()
+                        .withValidValues()
+                        .withDecline(DeclineReason.PAYMENT_CLOSED)
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PaymentErrorCode.DECLINE_REASON_REQUIRED));
     }
@@ -248,7 +306,10 @@ class PaymentTest {
     @DisplayName("DECLINED olmayan ödemenin ret sebebi olamaz")
     void givenAuthorizedWithReason_whenRehydrate_thenDeclineReasonNotAllowed() {
         // When / Then
-        assertThatThrownBy(() -> new PaymentBuilder().withValidValues().withDeclineReason(DeclineReason.INSUFFICIENT_FUNDS).build())
+        assertThatThrownBy(() -> new PaymentBuilder()
+                        .withValidValues()
+                        .withDeclineReason(DeclineReason.INSUFFICIENT_FUNDS)
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PaymentErrorCode.DECLINE_REASON_NOT_ALLOWED));
     }

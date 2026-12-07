@@ -34,7 +34,10 @@ class StockSagaEventAdapterIT extends ProductTestContainerConfiguration {
     @DisplayName("stock.reserved outbox'a yazılır: topic, tip, aggregate = stock / orderId")
     void givenReservation_whenPublishStockReserved_thenOutboxRow() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withId(new OrderId(UUID.randomUUID())).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withId(new OrderId(UUID.randomUUID()))
+                .build();
 
         // When
         transactionTemplate.executeWithoutResult(status -> stockSagaEventAdapter.publishStockReserved(reservation));
@@ -67,7 +70,11 @@ class StockSagaEventAdapterIT extends ProductTestContainerConfiguration {
     @DisplayName("stock.released outbox'a yazılır")
     void givenReleasedReservation_whenPublishStockReleased_thenOutboxRow() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withId(new OrderId(UUID.randomUUID())).withClosingRecord().build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withId(new OrderId(UUID.randomUUID()))
+                .withClosingRecord()
+                .build();
 
         // When
         transactionTemplate.executeWithoutResult(status -> stockSagaEventAdapter.publishStockReleased(reservation));

@@ -61,8 +61,7 @@ class SagaReplyProcessorTest extends OrderflowUnitTest {
 
         // Then
         Mockito.verify(checkoutSagaSavePort).update(saga);
-        Mockito.verify(checkoutSagaCommandPort).send(new SagaCommand.AuthorizePayment(ORDER_ID, OrchestratorValidTestData.Customer.CUSTOMER_ID,
-                OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY));
+        Mockito.verify(checkoutSagaCommandPort).send(new SagaCommand.AuthorizePayment(ORDER_ID, OrchestratorValidTestData.Customer.CUSTOMER_ID, OrchestratorValidTestData.Order.TOTAL_AMOUNT_MONEY));
         assertThat(logTracker.findMessage(Level.INFO, "Checkout saga moved orderId=" + ORDER_ID.value() + " reply=stock.reserved status=RUNNING step=PAYMENT_AUTHORIZE"))
                 .isPresent();
     }

@@ -37,7 +37,10 @@ class OrderCompletedKafkaListenerIT extends NotificationTestContainerConfigurati
     @DisplayName("order.completed bildirimi kaydeder ve log kanalıyla gönderir; inbox'a işlendi yazılır")
     void givenOrderCompleted_whenConsumed_thenNotificationRecordedAndSent() {
         // Given
-        final OrderflowEvent<OrderCompletedPayload> event = new OrderCompletedEventBuilder().withValidValues().build();
+        final OrderflowEvent<OrderCompletedPayload> event = new OrderCompletedEventBuilder()
+                .withValidValues()
+                .build();
+
         final UUID orderId = event.payload().orderId();
 
         // When
@@ -57,9 +60,15 @@ class OrderCompletedKafkaListenerIT extends NotificationTestContainerConfigurati
     @DisplayName("Aynı siparişin yeni eventId'li tekrarı inbox'tan geçer ama ikinci bildirim gönderilmez")
     void givenRepublishedOrderCompleted_whenConsumed_thenNotifiedOnce() {
         // Given
-        final OrderflowEvent<OrderCompletedPayload> first = new OrderCompletedEventBuilder().withValidValues().build();
+        final OrderflowEvent<OrderCompletedPayload> first = new OrderCompletedEventBuilder()
+                .withValidValues()
+                .build();
+
         final UUID orderId = first.payload().orderId();
-        final OrderflowEvent<OrderCompletedPayload> republished = new OrderCompletedEventBuilder().withValidValues().withOrderId(orderId).build();
+        final OrderflowEvent<OrderCompletedPayload> republished = new OrderCompletedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
 
         messagePublisher.publishEvent(TopicNames.ORDER_COMPLETED, first);
         awaitNotification(new OrderId(orderId));

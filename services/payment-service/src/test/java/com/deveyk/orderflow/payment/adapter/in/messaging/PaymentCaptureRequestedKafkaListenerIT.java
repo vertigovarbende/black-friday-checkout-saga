@@ -13,6 +13,7 @@ import com.deveyk.orderflow.payment.testsupport.builder.PaymentCaptureRequestedE
 import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
+import com.deveyk.orderflow.shared.messaging.contract.payment.PaymentAuthorizeRequestedPayload;
 import com.deveyk.orderflow.shared.messaging.contract.payment.PaymentCaptureRequestedPayload;
 import com.deveyk.orderflow.shared.testsupport.messaging.InboxAssert;
 import com.deveyk.orderflow.shared.testsupport.messaging.MessageProbe;
@@ -50,7 +51,8 @@ class PaymentCaptureRequestedKafkaListenerIT extends PaymentTestContainerConfigu
     void givenAuthorizedPayment_whenCaptureRequested_thenCapturedAndReplied() {
         // Given
         final OrderId orderId = authorizedPayment();
-        final OrderflowEvent<PaymentCaptureRequestedPayload> event = new PaymentCaptureRequestedEventBuilder().withValidValues()
+        final OrderflowEvent<PaymentCaptureRequestedPayload> event = new PaymentCaptureRequestedEventBuilder()
+                .withValidValues()
                 .withOrderId(orderId.value())
                 .build();
 
@@ -75,7 +77,10 @@ class PaymentCaptureRequestedKafkaListenerIT extends PaymentTestContainerConfigu
     @DisplayName("Ödemesi olmayan sipariş: not-found retry'larından sonra DLT'ye gider, inbox kaydı yazılmaz")
     void givenUnknownPayment_whenCaptureRequested_thenRetriedAndDeadLettered() {
         // Given
-        final OrderflowEvent<PaymentCaptureRequestedPayload> event = new PaymentCaptureRequestedEventBuilder().withValidValues().build();
+        final OrderflowEvent<PaymentCaptureRequestedPayload> event = new PaymentCaptureRequestedEventBuilder()
+                .withValidValues()
+                .build();
+
         final String orderId = event.payload().orderId().toString();
         final String deadLetterTopic = TopicNames.deadLetter(TopicNames.PAYMENT_CAPTURE_REQUESTED, "payment-service");
 
@@ -96,8 +101,14 @@ class PaymentCaptureRequestedKafkaListenerIT extends PaymentTestContainerConfigu
 
     private OrderId authorizedPayment() {
         final UUID orderId = UUID.randomUUID();
-        messagePublisher.publishEvent(TopicNames.PAYMENT_AUTHORIZE_REQUESTED,
-                new PaymentAuthorizeRequestedEventBuilder().withValidValues().withOrderId(orderId).build());
+
+        OrderflowEvent<PaymentAuthorizeRequestedPayload> event = new PaymentAuthorizeRequestedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
+
+        messagePublisher.publishEvent(TopicNames.PAYMENT_AUTHORIZE_REQUESTED, event);
+
         return awaitStatus(new OrderId(orderId), PaymentStatus.AUTHORIZED).getId();
     }
 

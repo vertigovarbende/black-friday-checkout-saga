@@ -37,7 +37,10 @@ class GetWalletUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Müşterinin cüzdanı döner")
     void givenWallet_whenHandle_thenReturned() {
         // Given
-        final Wallet wallet = new WalletBuilder().withValidValues().build();
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(walletReadPort.findById(CUSTOMER_ID)).thenReturn(Optional.of(wallet));
 
         // When / Then

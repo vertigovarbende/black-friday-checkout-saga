@@ -35,7 +35,11 @@ class NotificationControllerTest extends OrderflowRestControllerTest {
     @DisplayName("Müşterinin bildirimleri 200 döner: tip, sipariş, sebep ve zaman")
     void givenNotifications_whenList_thenOkWithFields() throws Exception {
         // Given
-        final Notification cancelled = new NotificationBuilder().withValidValues().withCancellation(CancellationReason.PAYMENT_DECLINED).build();
+        final Notification cancelled = new NotificationBuilder()
+                .withValidValues()
+                .withCancellation(CancellationReason.PAYMENT_DECLINED)
+                .build();
+
         Mockito.when(notificationFacade.listNotifications(USER_ID))
                 .thenReturn(List.of(NotificationToResponseMapper.toNotificationResponse(cancelled)));
 
@@ -53,7 +57,11 @@ class NotificationControllerTest extends OrderflowRestControllerTest {
     @DisplayName("İptal reddi bildirimi ret sebebiyle döner")
     void givenCancelRejectedNotification_whenList_thenOkWithRejectionReason() throws Exception {
         // Given
-        final Notification rejected = new NotificationBuilder().withValidValues().withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED).build();
+        final Notification rejected = new NotificationBuilder()
+                .withValidValues()
+                .withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED)
+                .build();
+
         Mockito.when(notificationFacade.listNotifications(USER_ID))
                 .thenReturn(List.of(NotificationToResponseMapper.toNotificationResponse(rejected)));
 
@@ -91,8 +99,7 @@ class NotificationControllerTest extends OrderflowRestControllerTest {
     @DisplayName("UUID olmayan X-User-Id 400 GEN_004")
     void givenInvalidUserHeader_whenList_thenTypeMismatch() throws Exception {
         // When / Then
-        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH).header(OrderflowHeaders.USER_ID, "not-a-uuid"),
-                        CommonErrorCode.TYPE_MISMATCH)
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH).header(OrderflowHeaders.USER_ID, "not-a-uuid"), CommonErrorCode.TYPE_MISMATCH)
                 .andExpect(OrderflowMockResultMatchersBuilders.status().isBadRequest());
 
         // Verify

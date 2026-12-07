@@ -119,9 +119,12 @@ class SagaTimeoutJobIT extends OrchestratorTestContainerConfiguration {
     @DisplayName("Süresi dolmamış saga seçilmez ve değişmez")
     void givenDeadlineInFuture_whenRun_thenUntouched() {
         // Given
-        checkoutSagaSavePort.create(new CheckoutSagaBuilder().withValidValues()
+        final CheckoutSaga notDue = new CheckoutSagaBuilder()
+                .withValidValues()
                 .withStepDeadline(Instant.now().plus(Duration.ofHours(1)))
-                .build());
+                .build();
+
+        checkoutSagaSavePort.create(notDue);
 
         // When
         final int due = sagaTimeoutJob.run();

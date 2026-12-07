@@ -4,6 +4,7 @@ import com.deveyk.orderflow.payment.adapter.in.web.facade.WalletFacade;
 import com.deveyk.orderflow.payment.adapter.in.web.mapper.WalletToResponseMapper;
 import com.deveyk.orderflow.payment.domain.wallet.exception.WalletErrorCode;
 import com.deveyk.orderflow.payment.domain.wallet.exception.WalletNotFoundException;
+import com.deveyk.orderflow.payment.domain.wallet.model.Wallet;
 import com.deveyk.orderflow.payment.testsupport.PaymentValidTestData;
 import com.deveyk.orderflow.payment.testsupport.builder.WalletBuilder;
 import com.deveyk.orderflow.shared.testsupport.OrderflowRestControllerTest;
@@ -31,8 +32,12 @@ class WalletControllerTest extends OrderflowRestControllerTest {
     @DisplayName("Cüzdan 200 döner: bakiye, bloke ve kullanılabilir tutar")
     void givenWallet_whenGetWallet_thenOkWithBalances() throws Exception {
         // Given
-        Mockito.when(walletFacade.getWallet(CUSTOMER_ID)).thenReturn(WalletToResponseMapper.toWalletResponse(
-                new WalletBuilder().withValidValues().withHeld("514.80").build()));
+        final Wallet wallet = new WalletBuilder()
+                .withValidValues()
+                .withHeld("514.80")
+                .build();
+
+        Mockito.when(walletFacade.getWallet(CUSTOMER_ID)).thenReturn(WalletToResponseMapper.toWalletResponse(wallet));
 
         // When / Then
         orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH + "/" + CUSTOMER_ID))

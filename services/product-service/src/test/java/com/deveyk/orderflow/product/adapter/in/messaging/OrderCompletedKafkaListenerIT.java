@@ -13,6 +13,7 @@ import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
 import com.deveyk.orderflow.shared.messaging.contract.order.OrderCompletedPayload;
+import com.deveyk.orderflow.shared.messaging.contract.stock.StockReserveRequestedPayload;
 import com.deveyk.orderflow.shared.testsupport.messaging.InboxAssert;
 import com.deveyk.orderflow.shared.testsupport.messaging.OutboxAssert;
 import org.awaitility.Awaitility;
@@ -44,10 +45,18 @@ class OrderCompletedKafkaListenerIT extends ProductTestContainerConfiguration {
     void givenReservedStock_whenOrderCompleted_thenCommittedWithoutReply() {
         // Given
         final UUID orderId = UUID.randomUUID();
-        messagePublisher.publishEvent(TopicNames.STOCK_RESERVE_REQUESTED, new StockReserveRequestedEventBuilder().withValidValues().withOrderId(orderId).build());
+        final OrderflowEvent<StockReserveRequestedPayload> reserveRequested = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
+
+        messagePublisher.publishEvent(TopicNames.STOCK_RESERVE_REQUESTED, reserveRequested);
         awaitStatus(orderId, ReservationStatus.RESERVED);
 
-        final OrderflowEvent<OrderCompletedPayload> event = new OrderCompletedEventBuilder().withValidValues().withOrderId(orderId).build();
+        final OrderflowEvent<OrderCompletedPayload> event = new OrderCompletedEventBuilder()
+                .withValidValues()
+                .withOrderId(orderId)
+                .build();
 
         // When
         messagePublisher.publishEvent(TopicNames.ORDER_COMPLETED, event);

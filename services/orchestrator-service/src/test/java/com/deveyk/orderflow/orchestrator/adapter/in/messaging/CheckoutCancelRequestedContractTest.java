@@ -26,9 +26,9 @@ class CheckoutCancelRequestedContractTest {
     @Test
     @DisplayName("checkout.cancel.requested golden JSON sözleşmesi (contracts/checkout.cancel.requested.v1.json) okunur ve use case'e çevrilir")
     void givenGoldenCancelRequested_whenReadAndMap_thenUseCaseMatches() {
+
         // When
-        final OrderflowEvent<CheckoutCancelRequestedPayload> event = EVENT_JSON_READER.read(GoldenJson.read("checkout.cancel.requested.v1"),
-                CheckoutCancelRequestedPayload.class);
+        final OrderflowEvent<CheckoutCancelRequestedPayload> event = EVENT_JSON_READER.read(GoldenJson.read("checkout.cancel.requested.v1"), CheckoutCancelRequestedPayload.class);
         final ApplyCheckoutCancelRequestedUseCase useCase = CheckoutCancelRequestedPayloadToUseCaseMapper.toUseCase(event);
 
         // Then

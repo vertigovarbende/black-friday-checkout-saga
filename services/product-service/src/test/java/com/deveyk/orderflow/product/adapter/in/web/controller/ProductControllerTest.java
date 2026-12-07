@@ -6,6 +6,7 @@ import com.deveyk.orderflow.product.adapter.in.web.request.ChangeProductDetailsR
 import com.deveyk.orderflow.product.adapter.in.web.request.MoneyRequest;
 import com.deveyk.orderflow.product.domain.product.exception.ProductErrorCode;
 import com.deveyk.orderflow.product.domain.product.exception.ProductNotFoundException;
+import com.deveyk.orderflow.product.domain.product.model.Product;
 import com.deveyk.orderflow.product.testsupport.ProductValidTestData;
 import com.deveyk.orderflow.product.testsupport.builder.ProductBuilder;
 import com.deveyk.orderflow.shared.testsupport.OrderflowRestControllerTest;
@@ -36,8 +37,13 @@ class ProductControllerTest extends OrderflowRestControllerTest {
     @DisplayName("Ürün listesi 200 döner; her üründe fiyat ve stok bilgisi var")
     void givenProducts_whenListProducts_thenOkWithStock() throws Exception {
         // Given
-        Mockito.when(productFacade.listProducts()).thenReturn(List.of(ProductToResponseMapper.toProductResponse(
-                new ProductBuilder().withValidValues().withOnHand(10).withReserved(3).build())));
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(3)
+                .build();
+
+        Mockito.when(productFacade.listProducts()).thenReturn(List.of(ProductToResponseMapper.toProductResponse(product)));
 
         // When / Then
         orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH))
@@ -53,8 +59,12 @@ class ProductControllerTest extends OrderflowRestControllerTest {
     void givenValidRequest_whenChangeProductDetails_thenOkWithProduct() throws Exception {
         // Given
         final ChangeProductDetailsRequest request = new ChangeProductDetailsRequest(null, new MoneyRequest(new BigDecimal("279.90"), "TRY"));
-        Mockito.when(productFacade.changeProductDetails(PRODUCT_ID, request)).thenReturn(ProductToResponseMapper.toProductResponse(
-                new ProductBuilder().withValidValues().withCatalogVersion(2L).build()));
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withCatalogVersion(2L)
+                .build();
+
+        Mockito.when(productFacade.changeProductDetails(PRODUCT_ID, request)).thenReturn(ProductToResponseMapper.toProductResponse(product));
 
         // When / Then
         orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.patch(BASE_PATH + "/" + PRODUCT_ID, request))

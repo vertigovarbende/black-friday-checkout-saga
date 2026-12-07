@@ -36,8 +36,7 @@ class CheckoutCancelRequestedPayloadToUseCaseMapperTest {
     @DisplayName("orderId'si olmayan istek MSG_002 olur")
     void givenNoOrderId_whenToUseCase_thenFieldMissing() {
         // Given
-        final OrderflowEvent<CheckoutCancelRequestedPayload> event = SagaEvents.withPayload(EventDefinitions.CHECKOUT_CANCEL_REQUESTED,
-                new CheckoutCancelRequestedPayload(null, UUID.randomUUID(), null));
+        final OrderflowEvent<CheckoutCancelRequestedPayload> event = SagaEvents.withPayload(EventDefinitions.CHECKOUT_CANCEL_REQUESTED, new CheckoutCancelRequestedPayload(null, UUID.randomUUID(), null));
 
         // When / Then
         assertThatThrownBy(() -> CheckoutCancelRequestedPayloadToUseCaseMapper.toUseCase(event))

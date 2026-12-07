@@ -56,7 +56,10 @@ class StartCheckoutSagaUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Yeni sipariş: saga RUNNING · T2 olarak kaydedilir, stock.reserve.requested siparişin satırlarıyla gönderilir")
     void givenNewOrder_whenHandle_thenSagaCreatedAndStockReserveRequested() {
         // Given
-        final StartCheckoutSagaUseCase useCase = new StartCheckoutSagaUseCaseBuilder().withValidValues().build();
+        final StartCheckoutSagaUseCase useCase = new StartCheckoutSagaUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.empty());
 
         // When
@@ -78,8 +81,12 @@ class StartCheckoutSagaUseCaseHandlerTest extends OrderflowUnitTest {
         // Given
         Mockito.when(checkoutSagaReadPort.findById(ORDER_ID)).thenReturn(Optional.of(CheckoutSagaScenarios.at(CheckoutSagaStep.PAYMENT_AUTHORIZE)));
 
+        final StartCheckoutSagaUseCase useCase = new StartCheckoutSagaUseCaseBuilder()
+                .withValidValues()
+                .build();
+
         // When
-        handler.handle(new StartCheckoutSagaUseCaseBuilder().withValidValues().build());
+        handler.handle(useCase);
 
         // Then
         Mockito.verifyNoInteractions(checkoutSagaSavePort, checkoutSagaCommandPort);
@@ -90,7 +97,10 @@ class StartCheckoutSagaUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Satırsız sipariş saga başlatamaz: CHECKOUT_LINES_REQUIRED")
     void givenNoLines_whenCreateUseCase_thenLinesRequired() {
         // When / Then
-        assertThatThrownBy(() -> new StartCheckoutSagaUseCaseBuilder().withValidValues().withLines(List.of()).build())
+        assertThatThrownBy(() -> new StartCheckoutSagaUseCaseBuilder()
+                        .withValidValues()
+                        .withLines(List.of())
+                        .build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(CheckoutSagaErrorCode.CHECKOUT_LINES_REQUIRED));
     }

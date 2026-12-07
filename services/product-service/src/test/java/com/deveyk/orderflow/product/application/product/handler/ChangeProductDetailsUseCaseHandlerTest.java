@@ -49,7 +49,10 @@ class ChangeProductDetailsUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Sadece fiyat verilirse ad korunur; ürün kaydedilir ve product.changed yayınlanır")
     void givenNewPriceOnly_whenHandle_thenPriceChangedNameKeptAndEventPublished() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(productReadPort.findById(PRODUCT_ID)).thenReturn(Optional.of(product));
 
         // When
@@ -67,7 +70,10 @@ class ChangeProductDetailsUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Ad ve fiyat aynıysa kaydedilmez, product.changed yayınlanmaz")
     void givenSameDetails_whenHandle_thenNothingSavedOrPublished() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(productReadPort.findById(PRODUCT_ID)).thenReturn(Optional.of(product));
 
         // When

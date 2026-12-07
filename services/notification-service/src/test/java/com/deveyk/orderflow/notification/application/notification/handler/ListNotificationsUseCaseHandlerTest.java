@@ -35,7 +35,11 @@ class ListNotificationsUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Müşterinin en yeni bildirimleri en fazla 50 tane istenir ve aynen döner")
     void givenNotifications_whenHandle_thenLatestReturned() {
         // Given
-        final List<Notification> latest = List.of(new NotificationBuilder().withValidValues().build());
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .build();
+
+        final List<Notification> latest = List.of(notification);
         Mockito.when(notificationReadPort.findLatestByCustomerId(CUSTOMER_ID, ListNotificationsUseCaseHandler.MAX_NOTIFICATIONS)).thenReturn(latest);
 
         // When / Then

@@ -2,6 +2,7 @@ package com.deveyk.orderflow.notification.adapter.in.web.controller;
 
 import com.deveyk.orderflow.notification.application.notification.port.NotificationSavePort;
 import com.deveyk.orderflow.notification.domain.notification.model.CancellationReason;
+import com.deveyk.orderflow.notification.domain.notification.model.Notification;
 import com.deveyk.orderflow.notification.domain.notification.model.OrderId;
 import com.deveyk.orderflow.notification.testsupport.NotificationTestContainerConfiguration;
 import com.deveyk.orderflow.notification.testsupport.NotificationValidTestData;
@@ -29,11 +30,27 @@ class NotificationControllerIT extends NotificationTestContainerConfiguration {
     @DisplayName("Müşterinin bildirimleri DB'den en yeniden eskiye okunur; başka müşterinin bildirimi gelmez")
     void givenStoredNotifications_whenList_thenOwnNewestFirst() throws Exception {
         // Given
-        notificationSavePort.create(new NotificationBuilder().withValidValues().withNotifiedAt(NOW).build());
-        notificationSavePort.create(new NotificationBuilder().withValidValues().withOrderId(new OrderId(UUID.randomUUID()))
-                .withCancellation(CancellationReason.INSUFFICIENT_STOCK).withNotifiedAt(LATER).build());
-        notificationSavePort.create(new NotificationBuilder().withValidValues().withOrderId(new OrderId(UUID.randomUUID()))
-                .withCustomerId(NotificationValidTestData.OtherCustomer.CUSTOMER_ID).build());
+        final Notification older = new NotificationBuilder()
+                .withValidValues()
+                .withNotifiedAt(NOW)
+                .build();
+
+        final Notification newer = new NotificationBuilder()
+                .withValidValues()
+                .withOrderId(new OrderId(UUID.randomUUID()))
+                .withCancellation(CancellationReason.INSUFFICIENT_STOCK)
+                .withNotifiedAt(LATER)
+                .build();
+
+        final Notification otherCustomers = new NotificationBuilder()
+                .withValidValues()
+                .withOrderId(new OrderId(UUID.randomUUID()))
+                .withCustomerId(NotificationValidTestData.OtherCustomer.CUSTOMER_ID)
+                .build();
+
+        notificationSavePort.create(older);
+        notificationSavePort.create(newer);
+        notificationSavePort.create(otherCustomers);
 
         // When / Then
         orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH, NotificationValidTestData.Customer.ID))

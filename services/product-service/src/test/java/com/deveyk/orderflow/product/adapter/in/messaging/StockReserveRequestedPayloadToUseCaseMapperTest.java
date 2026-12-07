@@ -22,7 +22,11 @@ class StockReserveRequestedPayloadToUseCaseMapperTest {
     @DisplayName("lines alanı olmayan komut MSG_002 olur (retry'sız DLT)")
     void givenNoLines_whenToUseCase_thenFieldMissing() {
         // Given
-        final StockReserveRequestedPayload payload = new StockReserveRequestedEventBuilder().withValidValues().withLines(null).build().payload();
+        final StockReserveRequestedPayload payload = new StockReserveRequestedEventBuilder()
+                .withValidValues()
+                .withLines(null)
+                .build()
+                .payload();
 
         // When / Then
         assertThatThrownBy(() -> StockReserveRequestedPayloadToUseCaseMapper.toUseCase(payload))
@@ -35,10 +39,12 @@ class StockReserveRequestedPayloadToUseCaseMapperTest {
     @DisplayName("Fiyatı olmayan satır, satırın yeriyle birlikte MSG_002 olur")
     void givenLineWithoutUnitPrice_whenToUseCase_thenFieldMissingWithIndex() {
         // Given
-        final StockReserveRequestedPayload payload = new StockReserveRequestedEventBuilder().withValidValues()
+        final StockReserveRequestedPayload payload = new StockReserveRequestedEventBuilder()
+                .withValidValues()
                 .withLines(List.of(StockReserveRequestedEventBuilder.line(UUID.randomUUID(), 1, MoneyAmount.of(BigDecimal.TEN, TRY)),
                         StockReserveRequestedEventBuilder.line(UUID.randomUUID(), 1, null)))
-                .build().payload();
+                .build()
+                .payload();
 
         // When / Then
         assertThatThrownBy(() -> StockReserveRequestedPayloadToUseCaseMapper.toUseCase(payload))
@@ -51,9 +57,11 @@ class StockReserveRequestedPayloadToUseCaseMapperTest {
     @DisplayName("Sayı olmayan tutar MSG_003 olur")
     void givenUnparsableAmount_whenToUseCase_thenInvalidField() {
         // Given
-        final StockReserveRequestedPayload payload = new StockReserveRequestedEventBuilder().withValidValues()
+        final StockReserveRequestedPayload payload = new StockReserveRequestedEventBuilder()
+                .withValidValues()
                 .withLines(List.of(StockReserveRequestedEventBuilder.line(UUID.randomUUID(), 1, new MoneyAmount("abc", "TRY"))))
-                .build().payload();
+                .build()
+                .payload();
 
         // When / Then
         assertThatThrownBy(() -> StockReserveRequestedPayloadToUseCaseMapper.toUseCase(payload))

@@ -71,7 +71,11 @@ class NotifyOrderCompletedUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Bildirim zaten varsa (cevap yeni eventId ile yeniden yayınlandı) ikinci bildirim kaydedilmez ve gönderilmez")
     void givenExistingNotification_whenHandle_thenSkipped() {
         // Given
-        final Notification existing = new NotificationBuilder().withValidValues().withNotifiedAt(LATER).build();
+        final Notification existing = new NotificationBuilder()
+                .withValidValues()
+                .withNotifiedAt(LATER)
+                .build();
+
         Mockito.when(notificationReadPort.findByOrderIdAndType(ORDER_ID, NotificationType.ORDER_COMPLETED)).thenReturn(Optional.of(existing));
 
         // When

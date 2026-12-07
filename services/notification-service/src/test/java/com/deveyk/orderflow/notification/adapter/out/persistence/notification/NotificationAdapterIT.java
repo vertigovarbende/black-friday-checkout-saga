@@ -31,7 +31,9 @@ class NotificationAdapterIT extends NotificationTestContainerConfiguration {
     @DisplayName("Tamamlanma bildirimi kaydedilir, sipariş ve tiple okunur")
     void givenCompletedNotification_whenCreate_thenReadBackByOrderAndType() {
         // Given
-        final Notification notification = new NotificationBuilder().withValidValues().build();
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .build();
 
         // When
         notificationAdapter.create(notification);
@@ -50,7 +52,10 @@ class NotificationAdapterIT extends NotificationTestContainerConfiguration {
     @DisplayName("İptal bildirimi sebebiyle okunur")
     void givenCancelledNotification_whenCreate_thenReadBackWithReason() {
         // Given
-        final Notification notification = new NotificationBuilder().withValidValues().withCancellation(CancellationReason.SAGA_TIMEOUT).build();
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .withCancellation(CancellationReason.SAGA_TIMEOUT)
+                .build();
 
         // When
         notificationAdapter.create(notification);
@@ -64,8 +69,17 @@ class NotificationAdapterIT extends NotificationTestContainerConfiguration {
     @DisplayName("İptal reddi bildirimi ret sebebiyle okunur; aynı siparişin iptal bildirimiyle çakışmaz")
     void givenCancelRejectedNotification_whenCreate_thenReadBackWithRejectionReason() {
         // Given
-        final Notification notification = new NotificationBuilder().withValidValues().withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED).build();
-        notificationAdapter.create(new NotificationBuilder().withValidValues().withCancellation(CancellationReason.SAGA_TIMEOUT).build());
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .withCancelRejection(CancelRejectionReason.ALREADY_CAPTURED)
+                .build();
+
+        final Notification cancelled = new NotificationBuilder()
+                .withValidValues()
+                .withCancellation(CancellationReason.SAGA_TIMEOUT)
+                .build();
+
+        notificationAdapter.create(cancelled);
 
         // When
         notificationAdapter.create(notification);
@@ -80,10 +94,19 @@ class NotificationAdapterIT extends NotificationTestContainerConfiguration {
     @DisplayName("Aynı sipariş ve tip için ikinci bildirim yazılamaz (notifications_order_type_uk)")
     void givenExistingNotification_whenCreateSameOrderAndType_thenDataIntegrityViolation() {
         // Given
-        notificationAdapter.create(new NotificationBuilder().withValidValues().build());
+        final Notification first = new NotificationBuilder()
+                .withValidValues()
+                .build();
+
+        final Notification sameOrderAndType = new NotificationBuilder()
+                .withValidValues()
+                .withNotifiedAt(LATER)
+                .build();
+
+        notificationAdapter.create(first);
 
         // When / Then
-        assertThatThrownBy(() -> notificationAdapter.create(new NotificationBuilder().withValidValues().withNotifiedAt(LATER).build()))
+        assertThatThrownBy(() -> notificationAdapter.create(sameOrderAndType))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("notifications_order_type_uk");
     }
@@ -94,8 +117,14 @@ class NotificationAdapterIT extends NotificationTestContainerConfiguration {
         // Given
         final Notification older = stored(NOW);
         final Notification newer = stored(LATER);
-        notificationAdapter.create(new NotificationBuilder().withValidValues().withOrderId(randomOrderId())
-                .withCustomerId(NotificationValidTestData.OtherCustomer.CUSTOMER_ID).build());
+
+        final Notification otherCustomers = new NotificationBuilder()
+                .withValidValues()
+                .withOrderId(randomOrderId())
+                .withCustomerId(NotificationValidTestData.OtherCustomer.CUSTOMER_ID)
+                .build();
+
+        notificationAdapter.create(otherCustomers);
 
         // When
         final List<Notification> all = notificationAdapter.findLatestByCustomerId(NotificationValidTestData.Customer.CUSTOMER_ID, 10);
@@ -107,7 +136,12 @@ class NotificationAdapterIT extends NotificationTestContainerConfiguration {
     }
 
     private Notification stored(final Instant notifiedAt) {
-        final Notification notification = new NotificationBuilder().withValidValues().withOrderId(randomOrderId()).withNotifiedAt(notifiedAt).build();
+        final Notification notification = new NotificationBuilder()
+                .withValidValues()
+                .withOrderId(randomOrderId())
+                .withNotifiedAt(notifiedAt)
+                .build();
+
         notificationAdapter.create(notification);
         return notification;
     }

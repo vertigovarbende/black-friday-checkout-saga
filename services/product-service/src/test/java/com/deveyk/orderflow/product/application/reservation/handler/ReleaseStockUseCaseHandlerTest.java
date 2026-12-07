@@ -66,8 +66,16 @@ class ReleaseStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("RESERVED rezervasyon release edilir, stok geri döner ve stock.released yayınlanır")
     void givenReserved_whenHandle_thenReleasedSavedAndReplied() {
         // Given
-        final Product product = new ProductBuilder().withValidValues().withOnHand(10).withReserved(2).build();
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().build();
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withOnHand(10)
+                .withReserved(2)
+                .build();
+
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.of(reservation));
         Mockito.when(productReadPort.findAllByIdsAsMap(Set.of(PRODUCT_ID))).thenReturn(Map.of(PRODUCT_ID, product));
 
@@ -104,7 +112,11 @@ class ReleaseStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("Zaten RELEASED ise hiçbir şey kaydedilmez, stock.released yeniden yayınlanır")
     void givenReleased_whenHandle_thenReplyPublishedAgainWithoutChanges() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.RELEASED).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withStatus(ReservationStatus.RELEASED)
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.of(reservation));
         Mockito.when(productReadPort.findAllByIdsAsMap(Set.of(PRODUCT_ID))).thenReturn(Map.of());
 
@@ -120,7 +132,11 @@ class ReleaseStockUseCaseHandlerTest extends OrderflowUnitTest {
     @DisplayName("COMMITTED rezervasyon release edilemez: InvalidReservationStateException (DLT), cevap yayınlanmaz")
     void givenCommitted_whenHandle_thenInvalidStateAndNoReply() {
         // Given
-        final StockReservation reservation = new StockReservationBuilder().withValidValues().withStatus(ReservationStatus.COMMITTED).build();
+        final StockReservation reservation = new StockReservationBuilder()
+                .withValidValues()
+                .withStatus(ReservationStatus.COMMITTED)
+                .build();
+
         Mockito.when(stockReservationReadPort.findById(ORDER_ID)).thenReturn(Optional.of(reservation));
         Mockito.when(productReadPort.findAllByIdsAsMap(Set.of(PRODUCT_ID))).thenReturn(Map.of());
 
