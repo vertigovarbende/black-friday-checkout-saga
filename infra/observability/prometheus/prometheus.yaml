@@ -13,3 +13,39 @@ scrape_configs:
       - targets: ["host.docker.internal:8081"]
         labels:
           run: ide
+  - job_name: product-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["product-service:8082"]
+        labels:
+          run: compose
+      - targets: ["host.docker.internal:8082"]
+        labels:
+          run: ide
+  - job_name: payment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["payment-service:8084"]
+        labels:
+          run: compose
+      - targets: ["host.docker.internal:8084"]
+        labels:
+          run: ide
+  - job_name: orchestrator-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["orchestrator-service:8087"]
+        labels:
+          run: compose
+      - targets: ["host.docker.internal:8087"]
+        labels:
+          run: ide
+  - job_name: notification-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["notification-service:8085"]
+        labels:
+          run: compose
+      - targets: ["host.docker.internal:8085"]
+        labels:
+          run: ide

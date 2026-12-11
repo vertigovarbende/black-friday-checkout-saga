@@ -1,43 +1,62 @@
 package com.deveyk.orderflow.order.config;
 
+import com.deveyk.orderflow.shared.kafka.KafkaTopicProperties;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import org.apache.kafka.clients.admin.NewTopic;
-import org.apache.kafka.common.config.TopicConfig;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.kafka.config.TopicBuilder;
 
-// Topic'i event'i üreten servis açar. Otomatik oluşturma kapalı; KafkaAdmin açılışta yoksa oluşturur.
+// Topic'i event'i üreten, DLT'yi tüketen servis açar (event-catalog.md §4). product.changed'i product-service,
+// order.complete.requested ve order.cancel.requested'ı orchestrator-service açar.
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(KafkaTopicProperties.class)
 public class KafkaTopicConfiguration {
+
+    // infra/debezium/order-outbox.json'daki topic.prefix
+    static final String DEBEZIUM_TOPIC_PREFIX = "order";
 
     @Bean
     public NewTopic orderCreatedTopic(final KafkaTopicProperties properties) {
-        return topic(TopicNames.ORDER_CREATED, properties);
+        return properties.newTopic(TopicNames.ORDER_CREATED);
     }
 
-    // Geçici: product.changed'in sahibi product-service'tir (Faz 3); o gelene kadar topic'i burada açıyoruz.
     @Bean
-    public NewTopic productChangedTopic(final KafkaTopicProperties properties) {
-        return topic(TopicNames.PRODUCT_CHANGED, properties);
+    public NewTopic orderCompletedTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.ORDER_COMPLETED);
     }
 
-    // DLT'yi tüketen servis açar: adında kendi group'u vardır. Partition sayısı kaynak topic'inkiyle aynı,
-    // çünkü mesaj DLT'de de aynı partition'a yazılır (KafkaErrorHandlingConfiguration).
+    @Bean
+    public NewTopic orderCancelledTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.ORDER_CANCELLED);
+    }
+
+    // Müşterinin iptal isteği (komut): saga'ya giden tek komut ki orchestrator'dan çıkmaz; üreten order-service açar.
+    @Bean
+    public NewTopic checkoutCancelRequestedTopic(final KafkaTopicProperties properties) {
+        return properties.newTopic(TopicNames.CHECKOUT_CANCEL_REQUESTED);
+    }
+
+    // Connector'ın heartbeat kayıtları (local-development.md §4.3): publication'ı açan servis bunu da açar.
+    @Bean
+    public NewTopic debeziumHeartbeatTopic(final KafkaTopicProperties properties) {
+        return properties.newHeartbeatTopic(TopicNames.debeziumHeartbeat(DEBEZIUM_TOPIC_PREFIX));
+    }
+
     @Bean
     public NewTopic productChangedDeadLetterTopic(final KafkaTopicProperties properties,
                                                   final KafkaProperties kafkaProperties) {
-        return topic(TopicNames.deadLetter(TopicNames.PRODUCT_CHANGED, kafkaProperties.getConsumer().getGroupId()), properties);
+        return properties.newTopic(TopicNames.deadLetter(TopicNames.PRODUCT_CHANGED, kafkaProperties.getConsumer().getGroupId()));
     }
 
-    private static NewTopic topic(final String name, final KafkaTopicProperties properties) {
-        return TopicBuilder.name(name)
-                .partitions(properties.partitions())
-                .replicas(properties.replicationFactor())
-                .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, String.valueOf(properties.minInsyncReplicas()))
-                .build();
+    @Bean
+    public NewTopic orderCompleteRequestedDeadLetterTopic(final KafkaTopicProperties properties,
+                                                          final KafkaProperties kafkaProperties) {
+        return properties.newTopic(TopicNames.deadLetter(TopicNames.ORDER_COMPLETE_REQUESTED, kafkaProperties.getConsumer().getGroupId()));
+    }
+
+    @Bean
+    public NewTopic orderCancelRequestedDeadLetterTopic(final KafkaTopicProperties properties,
+                                                        final KafkaProperties kafkaProperties) {
+        return properties.newTopic(TopicNames.deadLetter(TopicNames.ORDER_CANCEL_REQUESTED, kafkaProperties.getConsumer().getGroupId()));
     }
 }

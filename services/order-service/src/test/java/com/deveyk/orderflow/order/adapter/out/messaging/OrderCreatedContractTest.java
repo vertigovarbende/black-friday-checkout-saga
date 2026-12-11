@@ -6,9 +6,8 @@ import com.deveyk.orderflow.order.domain.order.model.OrderId;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.order.testsupport.builder.OrderBuilder;
 import com.deveyk.orderflow.order.testsupport.builder.OrderLineBuilder;
-import com.deveyk.orderflow.shared.messaging.AggregateTypeNames;
+import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.EventSourceNames;
-import com.deveyk.orderflow.shared.messaging.EventTypeNames;
 import com.deveyk.orderflow.shared.messaging.contract.EventMetadata;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
 import com.deveyk.orderflow.shared.testsupport.contract.GoldenJson;
@@ -42,12 +41,21 @@ class OrderCreatedContractTest {
                                 .build()))
                 .build();
 
-        final EventMetadata metadata = new EventMetadata(EVENT_ID, EventTypeNames.ORDER_CREATED,
-                AggregateTypeNames.ORDER, ORDER_ID.value().toString(), EventSourceNames.ORDER_SERVICE, "1",
-                OrderValidTestData.NOW, "4bf92f3577b34da6a3ce929d0e0e4736", "black-friday-checkout-1");
+        final EventMetadata metadata = EventMetadata.builder()
+                .eventId(EVENT_ID)
+                .eventType(EventDefinitions.ORDER_CREATED.eventType())
+                .aggregateType(EventDefinitions.ORDER_CREATED.aggregateType())
+                .aggregateId(ORDER_ID.value().toString())
+                .source(EventSourceNames.ORDER_SERVICE)
+                .version("1")
+                .occurredAt(OrderValidTestData.NOW)
+                .traceId("4bf92f3577b34da6a3ce929d0e0e4736")
+                .correlationId("black-friday-checkout-1")
+                .build();
 
         // When
-        final String json = JsonMapper.builder().build()
+        final String json = JsonMapper.builder()
+                .build()
                 .writeValueAsString(new OrderflowEvent<>(metadata, OrderToOrderCreatedPayloadMapper.toPayload(order)));
 
         // Then

@@ -10,6 +10,8 @@ import com.deveyk.orderflow.order.testsupport.builder.OrderLineBuilder;
 import com.deveyk.orderflow.shared.domain.exception.DomainValidationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -185,9 +187,10 @@ class OrderTest {
                 .build();
 
         // When
-        order.complete(LATER);
+        final boolean changed = order.complete(LATER);
 
         // Then
+        assertThat(changed).isTrue();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.COMPLETED);
         assertThat(order.getLastModifiedAt()).isEqualTo(LATER);
     }
@@ -202,9 +205,10 @@ class OrderTest {
                 .build();
 
         // When
-        order.complete(LATER);
+        final boolean changed = order.complete(LATER);
 
         // Then
+        assertThat(changed).isFalse();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.COMPLETED);
         assertThat(order.getLastModifiedAt()).isEqualTo(NOW);
     }
@@ -234,9 +238,10 @@ class OrderTest {
                 .build();
 
         // When
-        order.cancel(CancellationReason.INSUFFICIENT_STOCK, LATER);
+        final boolean changed = order.cancel(CancellationReason.INSUFFICIENT_STOCK, LATER);
 
         // Then
+        assertThat(changed).isTrue();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(order.getCancellationReason()).contains(CancellationReason.INSUFFICIENT_STOCK);
         assertThat(order.getLastModifiedAt()).isEqualTo(LATER);
@@ -253,11 +258,29 @@ class OrderTest {
                 .build();
 
         // When
-        order.cancel(CancellationReason.SAGA_TIMEOUT, LATER);
+        final boolean changed = order.cancel(CancellationReason.SAGA_TIMEOUT, LATER);
 
         // Then
+        assertThat(changed).isFalse();
         assertThat(order.getCancellationReason()).contains(CancellationReason.INSUFFICIENT_STOCK);
         assertThat(order.getLastModifiedAt()).isEqualTo(NOW);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CancellationReason.class)
+    @DisplayName("PENDING sipariş katalogdaki her sebeple iptal edilebilir")
+    void givenPendingOrder_whenCancelWithAnyReason_thenCancelled(final CancellationReason reason) {
+        // Given
+        final Order order = new OrderBuilder()
+                .withValidValues()
+                .build();
+
+        // When
+        order.cancel(reason, LATER);
+
+        // Then
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.getCancellationReason()).contains(reason);
     }
 
     @Test
@@ -292,6 +315,44 @@ class OrderTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.TIMESTAMP_REQUIRED));
 
         assertThat(order.isPending()).isTrue();
+    }
+
+    @Test
+    @DisplayName("PENDING sipariş için iptal istenebilir; sipariş değişmez")
+    void givenPendingOrder_whenRequireCancellable_thenNothingChanges() {
+        // Given
+        final Order order = new OrderBuilder()
+                .withValidValues()
+                .build();
+
+        // When
+        order.requireCancellable();
+
+        // Then
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(order.getLastModifiedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    @DisplayName("Son durumdaki (COMPLETED, CANCELLED) sipariş için iptal istenemez: ORD_002")
+    void givenFinalOrder_whenRequireCancellable_thenInvalidState() {
+        // Given
+        final Order completed = new OrderBuilder()
+                .withValidValues()
+                .withStatus(OrderStatus.COMPLETED)
+                .build();
+        final Order cancelled = new OrderBuilder()
+                .withValidValues()
+                .withStatus(OrderStatus.CANCELLED)
+                .withCancellationReason(CancellationReason.SAGA_TIMEOUT)
+                .build();
+
+        // When / Then
+        assertThatThrownBy(completed::requireCancellable)
+                .isInstanceOfSatisfying(InvalidOrderStateException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.INVALID_ORDER_STATE));
+        assertThatThrownBy(cancelled::requireCancellable)
+                .isInstanceOf(InvalidOrderStateException.class);
     }
 
     @Test

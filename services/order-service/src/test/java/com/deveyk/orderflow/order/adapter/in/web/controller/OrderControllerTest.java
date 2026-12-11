@@ -6,11 +6,13 @@ import com.deveyk.orderflow.order.adapter.in.web.request.PlaceOrderRequest;
 import com.deveyk.orderflow.order.adapter.in.web.response.OrderResponse;
 import com.deveyk.orderflow.order.adapter.in.web.response.PlaceOrderResponse;
 import com.deveyk.orderflow.order.domain.common.model.ProductId;
+import com.deveyk.orderflow.order.domain.order.exception.InvalidOrderStateException;
 import com.deveyk.orderflow.order.domain.order.exception.OrderErrorCode;
 import com.deveyk.orderflow.order.domain.order.exception.OrderNotFoundException;
 import com.deveyk.orderflow.order.domain.order.exception.ProductNotAvailableException;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderId;
+import com.deveyk.orderflow.order.domain.order.model.OrderStatus;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.order.testsupport.builder.OrderBuilder;
 import com.deveyk.orderflow.order.testsupport.builder.PlaceOrderRequestBuilder;
@@ -35,7 +37,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import java.util.List;
 import java.util.UUID;
 
-
 @WebMvcTest(OrderController.class)
 class OrderControllerTest extends OrderflowRestControllerTest {
 
@@ -52,6 +53,7 @@ class OrderControllerTest extends OrderflowRestControllerTest {
         final PlaceOrderRequest request = new PlaceOrderRequestBuilder()
                 .withValidValues()
                 .build();
+
         final UUID orderId = OrderId.newId().value();
         Mockito.when(orderFacade.placeOrder(USER_ID, request))
                 .thenReturn(PlaceOrderResponse.builder()
@@ -251,5 +253,54 @@ class OrderControllerTest extends OrderflowRestControllerTest {
 
         // Verify
         Mockito.verifyNoInteractions(orderFacade);
+    }
+
+    @Test
+    @DisplayName("İptal isteği 202 döner, gövdesiz")
+    void givenPendingOrder_whenRequestCancellation_thenReturnAccepted() throws Exception {
+        // Given
+        final UUID orderId = OrderId.newId().value();
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH + "/" + orderId + "/cancel", USER_ID))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted())
+                .andExpect(MockMvcResultMatchers.content().string(""));
+
+        // Verify
+        Mockito.verify(orderFacade, Mockito.times(1)).requestCancellation(USER_ID, orderId);
+    }
+
+    @Test
+    @DisplayName("Son durumdaki siparişe iptal isteği 409 ORD_002 döner")
+    void givenCompletedOrder_whenRequestCancellation_thenReturnConflict() throws Exception {
+        // Given
+        final OrderId orderId = OrderId.newId();
+        Mockito.doThrow(new InvalidOrderStateException(orderId, OrderStatus.COMPLETED, OrderStatus.CANCELLED))
+                .when(orderFacade).requestCancellation(USER_ID, orderId.value());
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH + "/" + orderId.value() + "/cancel", USER_ID),
+                        OrderErrorCode.INVALID_ORDER_STATE)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().is(409));
+
+        // Verify
+        Mockito.verify(orderFacade, Mockito.times(1)).requestCancellation(USER_ID, orderId.value());
+    }
+
+    @Test
+    @DisplayName("Bulunamayan siparişe iptal isteği 404 ORD_001 döner")
+    void givenUnknownOrder_whenRequestCancellation_thenReturnNotFoundError() throws Exception {
+        // Given
+        final OrderId orderId = OrderId.newId();
+        Mockito.doThrow(new OrderNotFoundException(orderId))
+                .when(orderFacade).requestCancellation(USER_ID, orderId.value());
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH + "/" + orderId.value() + "/cancel", USER_ID),
+                        OrderErrorCode.ORDER_NOT_FOUND)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isNotFound());
+
+        // Verify
+        Mockito.verify(orderFacade, Mockito.times(1)).requestCancellation(USER_ID, orderId.value());
     }
 }
