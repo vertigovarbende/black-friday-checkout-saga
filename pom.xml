@@ -40,6 +40,7 @@
         <module>services/feed-service</module>
         <module>e2e-tests</module>
         <module>experiments/kafka-basics</module>
+        <module>experiments/redis-basics</module>
     </modules>
 
     <properties>
