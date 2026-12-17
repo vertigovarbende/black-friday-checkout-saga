@@ -1,0 +1,33 @@
+server:
+  port: ${PORT:8200}
+
+spring:
+  application:
+    name: redis-basics
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      # timeout / connect-timeout bilerek verilmedi: Lettuce'un varsayılanları (60 sn / 10 sn) deney 8'de görülür.
+      # Ezmek için SPRING_DATA_REDIS_TIMEOUT=200ms, SPRING_DATA_REDIS_CONNECT_TIMEOUT=1s.
+      lettuce:
+        pool:
+          # Sadece WATCH / MULTI gibi ayrı bağlantı isteyen komutlar havuzdan alır; diğerleri tek paylaşılan bağlantıda.
+          max-active: 64
+          max-idle: 64
+
+experiments:
+  redis:
+    # true → bağlantı kopukken komutlar kuyruğa alınmaz, hemen reddedilir (deney 8.5)
+    reject-when-disconnected: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
