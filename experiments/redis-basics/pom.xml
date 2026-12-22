@@ -28,6 +28,11 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-pool2</artifactId>
         </dependency>
+        <!-- Deney 9: bellek içi kovalar (refillIntervally / refillGreedy) -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+        </dependency>
         <!-- Deney 8: Redis yokken /actuator/health ve probe'lar -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
