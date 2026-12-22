@@ -51,6 +51,8 @@
         <!-- Spring Boot BOM'unun yönetmediği kütüphaneler (06-exception-kararlari §9) -->
         <commons-lang3.version>3.20.0</commons-lang3.version>
         <commons-collections4.version>4.6.0</commons-collections4.version>
+        <!-- Rate limit'in bellek içi yedeği (09 §5) ve deney 9 -->
+        <bucket4j.version>8.23.0</bucket4j.version>
 
         <!-- Test ve build araçları (07-test-altyapisi-kararlari §16) -->
         <archunit.version>1.5.1</archunit.version>
@@ -131,6 +133,11 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-lang3</artifactId>
                 <version>${commons-lang3.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.bucket4j</groupId>
+                <artifactId>bucket4j_jdk17-core</artifactId>
+                <version>${bucket4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.apache.commons</groupId>
