@@ -11,6 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 // Satırlar seed'den ve product.changed'den gelir.
@@ -35,6 +36,15 @@ class ProductSnapshotEntity extends BaseEntity {
     @Column(name = "product_version", nullable = false)
     private long productVersion;
 
+    @Column(name = "flash_sale_quantity")
+    private Integer flashSaleQuantity;
+
+    @Column(name = "flash_sale_starts_at")
+    private Instant flashSaleStartsAt;
+
+    @Column(name = "flash_sale_ends_at")
+    private Instant flashSaleEndsAt;
+
     @Builder
     private ProductSnapshotEntity(final UUID id,
                                   final String name,
@@ -46,6 +56,12 @@ class ProductSnapshotEntity extends BaseEntity {
         this.unitPrice = unitPrice;
         this.currency = currency;
         this.productVersion = productVersion;
+    }
+
+    void applyFlashSale(final Integer quantity, final Instant startsAt, final Instant endsAt) {
+        this.flashSaleQuantity = quantity;
+        this.flashSaleStartsAt = startsAt;
+        this.flashSaleEndsAt = endsAt;
     }
 
     void applyState(final String name, final BigDecimal unitPrice, final String currency, final long productVersion) {

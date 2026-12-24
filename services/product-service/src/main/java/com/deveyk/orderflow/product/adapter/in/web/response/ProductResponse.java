@@ -12,6 +12,7 @@ public record ProductResponse(UUID productId,
                               int onHand,
                               int reserved,
                               int available,
-                              long catalogVersion) {
+                              long catalogVersion,
+                              FlashSaleResponse flashSale) {
 
 }

@@ -4,8 +4,11 @@ import com.deveyk.orderflow.product.adapter.in.web.facade.ProductFacade;
 import com.deveyk.orderflow.product.adapter.in.web.mapper.ProductToResponseMapper;
 import com.deveyk.orderflow.product.adapter.in.web.request.ChangeProductDetailsRequest;
 import com.deveyk.orderflow.product.adapter.in.web.request.MoneyRequest;
+import com.deveyk.orderflow.product.adapter.in.web.request.StartFlashSaleRequest;
+import com.deveyk.orderflow.product.domain.common.model.Quantity;
 import com.deveyk.orderflow.product.domain.product.exception.ProductErrorCode;
 import com.deveyk.orderflow.product.domain.product.exception.ProductNotFoundException;
+import com.deveyk.orderflow.product.domain.product.model.FlashSale;
 import com.deveyk.orderflow.product.domain.product.model.Product;
 import com.deveyk.orderflow.product.testsupport.ProductValidTestData;
 import com.deveyk.orderflow.product.testsupport.builder.ProductBuilder;
@@ -73,6 +76,45 @@ class ProductControllerTest extends OrderflowRestControllerTest {
 
         // Verify
         Mockito.verify(productFacade).changeProductDetails(PRODUCT_ID, request);
+    }
+
+    @Test
+    @DisplayName("Geçerli flash sale PUT'u 200 döner ve satışı gösterir")
+    void givenValidRequest_whenStartFlashSale_thenOkWithFlashSale() throws Exception {
+        // Given
+        final StartFlashSaleRequest request = new StartFlashSaleRequest(5, ProductValidTestData.LATER);
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withCatalogVersion(2L)
+                .withFlashSale(new FlashSale(new Quantity(5), ProductValidTestData.NOW, ProductValidTestData.LATER))
+                .build();
+
+        Mockito.when(productFacade.startFlashSale(PRODUCT_ID, request)).thenReturn(ProductToResponseMapper.toProductResponse(product));
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.put(BASE_PATH + "/" + PRODUCT_ID + "/flash-sale", request))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isOk())
+                .andExpect(OrderflowMockResultMatchersBuilders.response("flashSale.quantity").value(5))
+                .andExpect(OrderflowMockResultMatchersBuilders.response("flashSale.startsAt").value("2026-11-28T10:00:00Z"))
+                .andExpect(OrderflowMockResultMatchersBuilders.response("flashSale.endsAt").value("2026-11-28T10:05:00Z"));
+
+        // Verify
+        Mockito.verify(productFacade).startFlashSale(PRODUCT_ID, request);
+    }
+
+    @Test
+    @DisplayName("Adedi olmayan ya da sıfır adetlik flash sale 400 GEN_002 ile reddedilir")
+    void givenMissingOrZeroQuantity_whenStartFlashSale_thenValidationError() throws Exception {
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.put(BASE_PATH + "/" + PRODUCT_ID + "/flash-sale",
+                        new StartFlashSaleRequest(null, ProductValidTestData.LATER)), CommonErrorCode.VALIDATION_ERROR)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isBadRequest());
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.put(BASE_PATH + "/" + PRODUCT_ID + "/flash-sale",
+                        new StartFlashSaleRequest(0, ProductValidTestData.LATER)), CommonErrorCode.VALIDATION_ERROR)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isBadRequest());
+
+        // Verify
+        Mockito.verifyNoInteractions(productFacade);
     }
 
     @Test

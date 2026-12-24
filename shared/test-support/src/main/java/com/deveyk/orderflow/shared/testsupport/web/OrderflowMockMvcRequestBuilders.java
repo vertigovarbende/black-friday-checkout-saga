@@ -47,6 +47,13 @@ public final class OrderflowMockMvcRequestBuilders {
                 .content(JSON_MAPPER.writeValueAsString(body));
     }
 
+    public static MockHttpServletRequestBuilder put(final String endpoint, final Object body) {
+        return MockMvcRequestBuilders.put(endpoint)
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .content(JSON_MAPPER.writeValueAsString(body));
+    }
+
     public static MockHttpServletRequestBuilder patch(final String endpoint, final Object body) {
         return MockMvcRequestBuilders.patch(endpoint)
                 .contentType(MediaType.APPLICATION_JSON)

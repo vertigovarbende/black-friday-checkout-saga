@@ -4,6 +4,6 @@ import com.deveyk.orderflow.product.domain.product.model.Product;
 
 public interface ProductDomainEventPort {
 
-    // product.changed: ad ya da fiyat değişti; productVersion = catalogVersion.
+    // product.changed: ad, fiyat ya da flash sale değişti; productVersion = catalogVersion.
     void publishProductChanged(Product product);
 }

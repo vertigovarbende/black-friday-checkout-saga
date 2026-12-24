@@ -52,5 +52,6 @@ class ProductSnapshotAdapter implements ProductSnapshotReadPort, ProductSnapshot
         }
 
         entity.applyState(productSnapshot.getName(), productSnapshot.getUnitPrice().amount(), productSnapshot.getUnitPrice().currency().getCurrencyCode(), productSnapshot.getProductVersion());
+        ProductSnapshotDomainToEntityMapper.applyFlashSale(entity, productSnapshot.getFlashSale());
     }
 }

@@ -6,6 +6,7 @@ import com.deveyk.orderflow.shared.messaging.EventSourceNames;
 import com.deveyk.orderflow.shared.messaging.contract.EventMetadata;
 import com.deveyk.orderflow.shared.messaging.contract.MoneyAmount;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
+import com.deveyk.orderflow.shared.messaging.contract.product.FlashSalePayload;
 import com.deveyk.orderflow.shared.messaging.contract.product.ProductChangedPayload;
 import com.deveyk.orderflow.shared.testsupport.TestDataBuilder;
 
@@ -20,6 +21,7 @@ public class ProductChangedEventBuilder implements TestDataBuilder<OrderflowEven
     private String name;
     private MoneyAmount unitPrice;
     private Long productVersion;
+    private FlashSalePayload flashSale;
 
     public ProductChangedEventBuilder withValidValues() {
         this.eventId = UUID.randomUUID();
@@ -55,6 +57,11 @@ public class ProductChangedEventBuilder implements TestDataBuilder<OrderflowEven
         return this;
     }
 
+    public ProductChangedEventBuilder withFlashSale(final FlashSalePayload flashSale) {
+        this.flashSale = flashSale;
+        return this;
+    }
+
     @Override
     public OrderflowEvent<ProductChangedPayload> build() {
         final EventMetadata metadata = EventMetadata.builder()
@@ -72,6 +79,7 @@ public class ProductChangedEventBuilder implements TestDataBuilder<OrderflowEven
                 .name(name)
                 .unitPrice(unitPrice)
                 .productVersion(productVersion)
+                .flashSale(flashSale)
                 .build();
 
         return new OrderflowEvent<>(metadata, payload);

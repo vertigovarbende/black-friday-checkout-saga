@@ -2,6 +2,8 @@ package com.deveyk.orderflow.order.adapter.in.messaging;
 
 import com.deveyk.orderflow.order.application.product.usecase.ApplyProductChangeUseCase;
 import com.deveyk.orderflow.order.domain.common.model.Money;
+import com.deveyk.orderflow.order.domain.common.model.Quantity;
+import com.deveyk.orderflow.order.domain.product.model.FlashSale;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.EventJsonReader;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 import static com.deveyk.orderflow.order.testsupport.OrderValidTestData.TRY;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,5 +45,7 @@ class ProductChangedContractTest {
         assertThat(useCase.name()).isEqualTo("Wireless Headphones Pro");
         assertThat(useCase.unitPrice()).isEqualTo(new Money(new BigDecimal("279.90"), TRY));
         assertThat(useCase.productVersion()).isEqualTo(3L);
+        assertThat(useCase.flashSale()).isEqualTo(new FlashSale(new Quantity(100),
+                Instant.parse("2026-11-27T09:00:00Z"), Instant.parse("2026-11-27T12:00:00Z")));
     }
 }

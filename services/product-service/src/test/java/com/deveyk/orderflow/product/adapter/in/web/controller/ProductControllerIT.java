@@ -2,8 +2,10 @@ package com.deveyk.orderflow.product.adapter.in.web.controller;
 
 import com.deveyk.orderflow.product.adapter.in.web.request.ChangeProductDetailsRequest;
 import com.deveyk.orderflow.product.adapter.in.web.request.MoneyRequest;
+import com.deveyk.orderflow.product.adapter.in.web.request.StartFlashSaleRequest;
 import com.deveyk.orderflow.product.application.product.port.ProductReadPort;
 import com.deveyk.orderflow.product.domain.common.model.Money;
+import com.deveyk.orderflow.product.domain.common.model.Quantity;
 import com.deveyk.orderflow.product.domain.product.exception.ProductErrorCode;
 import com.deveyk.orderflow.product.domain.product.model.Product;
 import com.deveyk.orderflow.product.testsupport.ProductTestContainerConfiguration;
@@ -21,6 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import static com.deveyk.orderflow.product.testsupport.ProductValidTestData.TRY;
@@ -68,6 +73,45 @@ class ProductControllerIT extends ProductTestContainerConfiguration {
         assertThat(event.topic()).isEqualTo(TopicNames.PRODUCT_CHANGED);
         assertThat(JsonPath.<Integer>read(event.payload(), "$.payload.productVersion")).isEqualTo(2);
         assertThat(JsonPath.<String>read(event.payload(), "$.payload.unitPrice.amount")).isEqualTo("279.90");
+    }
+
+    @Test
+    @DisplayName("Flash sale başlar: 200, satış kaydedilir ve product.changed satışla birlikte outbox'a yazılır")
+    void givenValidFlashSale_whenStartFlashSale_thenSavedAndProductChangedCarriesSale() throws Exception {
+        // Given
+        final Instant endsAt = Instant.now().plus(Duration.ofHours(1)).truncatedTo(ChronoUnit.MILLIS);
+        final StartFlashSaleRequest request = new StartFlashSaleRequest(5, endsAt);
+
+        // When
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.put(BASE_PATH + "/" + PRODUCT_ID + "/flash-sale", request))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isOk())
+                .andExpect(OrderflowMockResultMatchersBuilders.response("catalogVersion").value(2))
+                .andExpect(OrderflowMockResultMatchersBuilders.response("flashSale.quantity").value(5));
+
+        // Then
+        final Product saved = productReadPort.findById(ProductValidTestData.Product.PRODUCT_ID).orElseThrow();
+        assertThat(saved.getFlashSale().quantity()).isEqualTo(new Quantity(5));
+        assertThat(saved.getFlashSale().endsAt()).isEqualTo(endsAt);
+
+        final OutboxAssert.OutboxRow event = OutboxAssert.of(jdbcTemplate).hasEvent(PRODUCT_ID.toString(), EventDefinitions.PRODUCT_CHANGED.eventType());
+        assertThat(JsonPath.<Integer>read(event.payload(), "$.payload.productVersion")).isEqualTo(2);
+        assertThat(JsonPath.<Integer>read(event.payload(), "$.payload.flashSale.quantity")).isEqualTo(5);
+        assertThat(Instant.parse(JsonPath.<String>read(event.payload(), "$.payload.flashSale.startsAt"))).isEqualTo(saved.getFlashSale().startsAt());
+    }
+
+    @Test
+    @DisplayName("Kullanılabilir stoktan büyük flash sale 422 PRD_014; ürün ve outbox değişmez")
+    void givenQuantityAboveAvailable_whenStartFlashSale_thenBusinessRuleErrorAndUnchanged() throws Exception {
+        // Given
+        final StartFlashSaleRequest request = new StartFlashSaleRequest(ProductValidTestData.Product.ON_HAND.value() + 1, Instant.now().plus(Duration.ofHours(1)));
+
+        // When
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.put(BASE_PATH + "/" + PRODUCT_ID + "/flash-sale", request), ProductErrorCode.FLASH_SALE_EXCEEDS_AVAILABLE)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().is(422));
+
+        // Then
+        assertThat(productReadPort.findById(ProductValidTestData.Product.PRODUCT_ID).orElseThrow().getFlashSale()).isNull();
+        OutboxAssert.of(jdbcTemplate).hasNoEvent(PRODUCT_ID.toString());
     }
 
     @Test

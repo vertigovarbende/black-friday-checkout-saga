@@ -1,6 +1,8 @@
 package com.deveyk.orderflow.product.adapter.out.messaging;
 
 import com.deveyk.orderflow.product.domain.common.model.Money;
+import com.deveyk.orderflow.product.domain.common.model.Quantity;
+import com.deveyk.orderflow.product.domain.product.model.FlashSale;
 import com.deveyk.orderflow.product.domain.product.model.Product;
 import com.deveyk.orderflow.product.testsupport.ProductValidTestData;
 import com.deveyk.orderflow.product.testsupport.builder.ProductBuilder;
@@ -23,7 +25,7 @@ import static com.deveyk.orderflow.product.testsupport.ProductValidTestData.TRY;
 class ProductChangedContractTest {
 
     @Test
-    @DisplayName("product.changed zarfı golden JSON sözleşmesiyle (contracts/product.changed.v1.json) birebir aynıdır; productVersion = catalogVersion")
+    @DisplayName("product.changed zarfı golden JSON sözleşmesiyle (contracts/product.changed.v1.json) birebir aynıdır; productVersion = catalogVersion, flash sale dahil")
     void givenChangedProduct_whenSerializeProductChanged_thenMatchesGoldenContract() {
         // Given
         final Product product = new ProductBuilder()
@@ -31,6 +33,7 @@ class ProductChangedContractTest {
                 .withName("Wireless Headphones Pro")
                 .withUnitPrice(new Money(new BigDecimal("279.90"), TRY))
                 .withCatalogVersion(3L)
+                .withFlashSale(new FlashSale(new Quantity(100), Instant.parse("2026-11-27T09:00:00Z"), Instant.parse("2026-11-27T12:00:00Z")))
                 .build();
 
         final EventMetadata metadata = EventMetadata.builder()

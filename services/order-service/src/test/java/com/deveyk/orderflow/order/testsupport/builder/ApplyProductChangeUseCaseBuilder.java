@@ -3,6 +3,7 @@ package com.deveyk.orderflow.order.testsupport.builder;
 import com.deveyk.orderflow.order.application.product.usecase.ApplyProductChangeUseCase;
 import com.deveyk.orderflow.order.domain.common.model.Money;
 import com.deveyk.orderflow.order.domain.common.model.ProductId;
+import com.deveyk.orderflow.order.domain.product.model.FlashSale;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.shared.testsupport.TestDataBuilder;
 
@@ -12,6 +13,7 @@ public class ApplyProductChangeUseCaseBuilder implements TestDataBuilder<ApplyPr
     private ProductId productId;
     private String name;
     private Money unitPrice;
+    private FlashSale flashSale;
     private long productVersion;
 
     public ApplyProductChangeUseCaseBuilder withValidValues() {
@@ -37,6 +39,11 @@ public class ApplyProductChangeUseCaseBuilder implements TestDataBuilder<ApplyPr
         return this;
     }
 
+    public ApplyProductChangeUseCaseBuilder withFlashSale(final FlashSale flashSale) {
+        this.flashSale = flashSale;
+        return this;
+    }
+
     public ApplyProductChangeUseCaseBuilder withProductVersion(final long productVersion) {
         this.productVersion = productVersion;
         return this;
@@ -44,6 +51,6 @@ public class ApplyProductChangeUseCaseBuilder implements TestDataBuilder<ApplyPr
 
     @Override
     public ApplyProductChangeUseCase build() {
-        return new ApplyProductChangeUseCase(this.productId, this.name, this.unitPrice, this.productVersion);
+        return new ApplyProductChangeUseCase(this.productId, this.name, this.unitPrice, this.flashSale, this.productVersion);
     }
 }
