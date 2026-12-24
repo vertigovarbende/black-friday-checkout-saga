@@ -20,6 +20,7 @@ import com.deveyk.orderflow.shared.observability.OrderflowHeaders;
 import com.deveyk.orderflow.shared.testsupport.messaging.OutboxAssert;
 import com.deveyk.orderflow.shared.testsupport.web.OrderflowMockMvcRequestBuilders;
 import com.deveyk.orderflow.shared.testsupport.web.OrderflowMockResultMatchersBuilders;
+import com.deveyk.orderflow.shared.web.error.CommonErrorCode;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,38 @@ class OrderControllerIT extends OrderTestContainerConfiguration {
         // Verify
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM orders", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM outbox_event", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("Müşteri 10 siparişten sonra 429 GEN_012 ve Retry-After alır; okuma uçları sınırlanmaz (09 §5)")
+    void givenTenOrdersPlaced_whenPlaceEleventh_thenTooManyRequestsAndReadsStillAllowed() throws Exception {
+        // Given
+        final PlaceOrderRequest request = new PlaceOrderRequestBuilder()
+                .withLine(OrderValidTestData.Product.ID, 1)
+                .build();
+
+        final MvcResult first = orderflowMockMvc
+                .perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, request))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted())
+                .andReturn();
+
+        for (int i = 1; i < 10; i++) {
+            orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, request))
+                    .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted());
+        }
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, request), CommonErrorCode.TOO_MANY_REQUESTS)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isTooManyRequests())
+                .andExpect(MockMvcResultMatchers.header().string(HttpHeaders.RETRY_AFTER, matchesPattern("[1-6]")));
+
+        final String orderId = JsonPath.read(first.getResponse().getContentAsString(), "$.orderId");
+
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH + "/" + orderId, USER_ID))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isOk());
+
+        // Verify
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM orders", Integer.class)).isEqualTo(10);
     }
 
     @Test

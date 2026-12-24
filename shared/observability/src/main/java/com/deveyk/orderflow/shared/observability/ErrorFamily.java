@@ -17,6 +17,7 @@ public final class ErrorFamily {
     public static final String INVALID_STATE = "invalid_state";
     public static final String BUSINESS_RULE = "business_rule";
     public static final String TECHNICAL = "technical";
+    public static final String RATE_LIMIT = "rate_limit";
     public static final String UNEXPECTED = "unexpected";
 
     private ErrorFamily() {

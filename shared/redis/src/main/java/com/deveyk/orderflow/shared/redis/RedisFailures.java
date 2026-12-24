@@ -14,7 +14,7 @@ final class RedisFailures {
     }
 
     static boolean isUnavailable(final Throwable failure) {
-        // Spring'in çevirdiği haller: komut timeout'u (deney 8.2, 8.4), bağlantı kurulamadı.
+
         if (failure instanceof QueryTimeoutException || failure instanceof RedisConnectionFailureException) {
             return true;
         }
@@ -24,18 +24,20 @@ final class RedisFailures {
             return false;
         }
 
-        // Uzun script Redis'i herkes için durdurur (deney 7.5): Redis o an yok sayılır.
         if (lettuceFailure instanceof RedisBusyException) {
             return true;
         }
 
-        // Redis cevap verdi, ama hatayla.
         if (lettuceFailure instanceof RedisCommandExecutionException) {
-            return false;
+            return isOutOfMemory(lettuceFailure);
         }
 
-        // "Currently not connected. Commands are rejected." (deney 8.5) ve diğer bağlantı hataları.
         return true;
+    }
+
+    private static boolean isOutOfMemory(final RedisException failure) {
+        final String message = failure.getMessage();
+        return message != null && message.startsWith("OOM");
     }
 
     private static RedisException lettuceCause(final Throwable failure) {

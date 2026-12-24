@@ -46,7 +46,9 @@ class RedisGuardTest {
                 Named.of("kopukken reddedildi (deney 8.5)", new RedisSystemException("Redis exception",
                         new RedisException("Currently not connected. Commands are rejected."))),
                 Named.of("uzun script, BUSY (deney 7.5)", new RedisSystemException("Error in execution",
-                        new RedisBusyException("BUSY Redis is busy running a script.")))
+                        new RedisBusyException("BUSY Redis is busy running a script."))),
+                Named.of("dolu bellek, OOM (09 §10)", new RedisSystemException("Error in execution",
+                        new RedisCommandExecutionException("OOM command not allowed when used memory > 'maxmemory'.")))
         );
     }
 

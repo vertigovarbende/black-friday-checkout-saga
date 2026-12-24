@@ -14,10 +14,13 @@ public final class OrderflowContainers {
     public static final String POSTGRES_IMAGE = "postgres:18.7";
     public static final String KAFKA_IMAGE = "apache/kafka:4.2.2";
     public static final String CONNECT_IMAGE = "quay.io/debezium/connect:3.6.3.Final";
+    public static final String REDIS_IMAGE = "redis:8.10";
 
     public static final Network NETWORK = Network.newNetwork();
     public static final String POSTGRES_ALIAS = "postgres";
     public static final int POSTGRES_INTERNAL_PORT = 5432;
+    public static final String REDIS_ALIAS = "redis";
+    public static final int REDIS_PORT = 6379;
 
     private static final String KAFKA_INTERNAL_BOOTSTRAP = "kafka:19092";
     private static final int CONNECT_PORT = 8083;
@@ -59,11 +62,27 @@ public final class OrderflowContainers {
                 .withEnv("CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR", "1")
                 .withEnv("CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR", "1")
                 .withEnv("CONNECT_STATUS_STORAGE_REPLICATION_FACTOR", "1")
-                // Slot'un LSN'i offset commit'inde onaylanır; varsayılan 60 s testleri (heartbeat) bekletir.
                 .withEnv("OFFSET_FLUSH_INTERVAL_MS", "1000")
                 .withEnv("HEAP_OPTS", "-Xms256m -Xmx512m")
                 .waitingFor(Wait.forHttp("/connectors").forPort(CONNECT_PORT).forStatusCode(200)
                         .withStartupTimeout(Duration.ofMinutes(2)));
+    }
+
+    // Compose'daki Redis'in aynısı: kalıcılık kapalı (09 §2).
+    public static GenericContainer<?> redis() {
+        return new GenericContainer<>(DockerImageName.parse(REDIS_IMAGE))
+                .withNetwork(NETWORK)
+                .withNetworkAliases(REDIS_ALIAS)
+                .withExposedPorts(REDIS_PORT)
+                .withCommand("redis-server", "--save", "", "--appendonly", "no");
+    }
+
+    public static void pause(final GenericContainer<?> container) {
+        container.getDockerClient().pauseContainerCmd(container.getContainerId()).exec();
+    }
+
+    public static void unpause(final GenericContainer<?> container) {
+        container.getDockerClient().unpauseContainerCmd(container.getContainerId()).exec();
     }
 
     public static String connectUrl(final GenericContainer<?> connect) {
