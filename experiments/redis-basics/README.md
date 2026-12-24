@@ -23,7 +23,7 @@ Deneylerin key'leri `exp:` ile başlar. Redis'in kalıcılığı kapalı: yenide
 | 8 | Redis yavaş ya da yok: istemci ne görür? | `resilience` |
 | 9 | Rate limit: fixed window, sliding log, token bucket | `rate` |
 | 10 | Distributed lock: `SET NX PX`, sahiplik, süresi dolan kilit, fencing token, eviction | `lock` |
-| 11 | Pub/Sub: fire-and-forget, fan-out, yavaş abone | `pubsub` (adım 7) |
+| 11 | Pub/Sub: fire-and-forget, fan-out, yavaş abone | `pubsub` |
 | 12 | Streams: consumer group, PEL, `XAUTOCLAIM`, dead stream | `streams` (adım 7) |
 
 Kayıtlar `docs/experiments/`'te.
