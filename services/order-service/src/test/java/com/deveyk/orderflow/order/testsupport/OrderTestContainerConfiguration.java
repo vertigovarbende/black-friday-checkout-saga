@@ -11,9 +11,13 @@ import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfig
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -29,9 +33,10 @@ public abstract class OrderTestContainerConfiguration extends LogTrackerConfigur
 
     protected static final PostgreSQLContainer POSTGRES = OrderflowContainers.postgres("order_service");
     protected static final KafkaContainer KAFKA = OrderflowContainers.kafka();
+    protected static final GenericContainer<?> REDIS = OrderflowContainers.redis();
 
     static {
-        Startables.deepStart(POSTGRES, KAFKA).join();
+        Startables.deepStart(POSTGRES, KAFKA, REDIS).join();
     }
 
     // Primary ve replica aynı container'a bağlanır; gerçek yönlendirme shared-datasource-routing'in IT'lerinde test edilir.
@@ -46,6 +51,8 @@ public abstract class OrderTestContainerConfiguration extends LogTrackerConfigur
 
         registry.add("spring.flyway.locations", () -> "classpath:db/migration,classpath:db/testdata");
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(OrderflowContainers.REDIS_PORT));
         registry.add("orderflow.kafka.topics.replication-factor", () -> "1");   // Tek broker: topic'ler RF 1 ile açılır.
         registry.add("orderflow.kafka.topics.min-insync-replicas", () -> "1");
         registry.add("management.tracing.export.otlp.enabled", () -> "false");
@@ -63,6 +70,12 @@ public abstract class OrderTestContainerConfiguration extends LogTrackerConfigur
         databaseCleaner.clean();
     }
 
+    // Rate limit kovaları testler arasında taşınmasın: aynı müşteri birçok testte sipariş verir.
+    @BeforeEach
+    void cleanRedis(@Autowired final StringRedisTemplate redis) {
+        redis.execute((RedisCallback<Void>) connection -> flushDb(connection));
+    }
+
     @BeforeEach
     void setUpOrderflowMockMvc(@Autowired final MockMvc mockMvc) {
         orderflowMockMvc = new OrderflowMockMvc(mockMvc);
@@ -76,5 +89,10 @@ public abstract class OrderTestContainerConfiguration extends LogTrackerConfigur
     @AfterEach
     void closeMessagePublisher() {
         messagePublisher.close();
+    }
+
+    private static Void flushDb(final RedisConnection connection) {
+        connection.serverCommands().flushDb();
+        return null;
     }
 }

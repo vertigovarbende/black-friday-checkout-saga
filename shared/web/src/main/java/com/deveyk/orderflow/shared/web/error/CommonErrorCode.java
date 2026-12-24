@@ -64,6 +64,11 @@ public enum CommonErrorCode implements ErrorCode {
             "GEN_011",
             "SERVICE_UNAVAILABLE",
             "The service is temporarily unavailable. Please retry later."
+    ),
+    TOO_MANY_REQUESTS(
+            "GEN_012",
+            "TOO_MANY_REQUESTS",
+            "Too many requests. Please retry after {0} seconds."
     );
 
     private final String code;

@@ -277,6 +277,9 @@ services:
         condition: service_healthy
       kafka-3:
         condition: service_healthy
+      # Rate limit Redis'siz de çalışır (yerel kova); sıra sadece ilk istekler yedeğe düşmesin diye.
+      redis:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
     # MaxRAMPercentage (Dockerfile) bu sınıra göre heap ayırır.

@@ -74,6 +74,7 @@ class GlobalExceptionHandlerTest {
             "GET,    /probe/optimistic-lock,          409, GEN_010",
             "GET,    /probe/transient,                503, GEN_011",
             "GET,    /probe/resource-failure,         503, GEN_011",
+            "GET,    /probe/too-many-requests,        429, GEN_012",
             "GET,    /probe/unexpected,               500, GEN_001"
     })
     @DisplayName("Her framework exception'ı tablodaki HTTP status ve GEN koduyla döner")
@@ -84,6 +85,17 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(request(HttpMethod.valueOf(method), path))
                 .andExpect(status().is(status))
                 .andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Test
+    @DisplayName("429 cevabı Retry-After'ı saniyeye yukarı yuvarlar; mesaj aynı süreyi söyler")
+    void givenTooManyRequests_whenRequest_thenRetryAfterRoundedUp() throws Exception {
+        // When / Then
+        mockMvc.perform(get("/probe/too-many-requests"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "6"))
+                .andExpect(jsonPath("$.code").value("GEN_012"))
+                .andExpect(jsonPath("$.message").value("Too many requests. Please retry after 6 seconds."));
     }
 
     @Test
