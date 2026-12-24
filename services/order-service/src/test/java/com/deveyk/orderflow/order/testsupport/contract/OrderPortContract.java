@@ -3,6 +3,7 @@ package com.deveyk.orderflow.order.testsupport.contract;
 import com.deveyk.orderflow.order.application.order.port.OrderReadPort;
 import com.deveyk.orderflow.order.application.order.port.OrderSavePort;
 import com.deveyk.orderflow.order.domain.common.model.Money;
+import com.deveyk.orderflow.order.domain.common.model.ProductId;
 import com.deveyk.orderflow.order.domain.common.model.Quantity;
 import com.deveyk.orderflow.order.domain.order.exception.OrderNotFoundException;
 import com.deveyk.orderflow.order.domain.order.model.CancellationReason;
@@ -19,6 +20,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static com.deveyk.orderflow.order.testsupport.OrderValidTestData.NOW;
 import static com.deveyk.orderflow.order.testsupport.OrderValidTestData.TRY;
@@ -83,6 +85,54 @@ public interface OrderPortContract {
                         tuple(first.getId(), first.getProductId(), first.getProductName(), first.getUnitPrice(), first.getQuantity()),
                         tuple(second.getId(), second.getProductId(), second.getProductName(), second.getUnitPrice(), second.getQuantity())
                 );
+    }
+
+    @Test
+    @DisplayName("Bir ürünün since'den (dahil) beri sipariş edilen toplam adedi; durumdan bağımsız, öncekiler ve başka ürünler sayılmaz")
+    default void givenOrdersAroundSince_whenSumQuantityOrderedSince_thenOnlyProductSinceCounted() {
+        // Given
+        final OrderLine flashLine = new OrderLineBuilder()
+                .withValidValues()
+                .withRandomProduct()
+                .withQuantity(new Quantity(2))
+                .build();
+        final ProductId productId = flashLine.getProductId();
+
+        final Order before = new OrderBuilder()
+                .withValidValues()
+                .withLines(List.of(lineOf(productId, 5)))
+                .withPlacedAt(NOW.minusMillis(1))
+                .withLastModifiedAt(NOW.minusMillis(1))
+                .build();
+        final OrderLine otherProductLine = new OrderLineBuilder()
+                .withValidValues()
+                .withSecondProduct()
+                .build();
+        final Order atSince = new OrderBuilder()
+                .withValidValues()
+                .withLines(List.of(flashLine, otherProductLine))
+                .build();
+        final Order cancelledLater = new OrderBuilder()
+                .withValidValues()
+                .withLines(List.of(lineOf(productId, 3)))
+                .withPlacedAt(LATER)
+                .withLastModifiedAt(LATER)
+                .withStatus(OrderStatus.CANCELLED)
+                .withCancellationReason(CancellationReason.SAGA_TIMEOUT)
+                .build();
+
+        inTransaction(() -> {
+            savePort().create(before);
+            savePort().create(atSince);
+            savePort().create(cancelledLater);
+        });
+
+        // When
+        final long ordered = readPort().sumQuantityOrderedSince(productId, NOW);
+
+        // Then
+        assertThat(ordered).isEqualTo(5L);
+        assertThat(readPort().sumQuantityOrderedSince(new ProductId(UUID.randomUUID()), NOW)).isZero();
     }
 
     @Test
@@ -167,5 +217,13 @@ public interface OrderPortContract {
         // When / Then
         assertThatThrownBy(() -> inTransaction(() -> savePort().update(order)))
                 .isInstanceOf(OrderNotFoundException.class);
+    }
+
+    private static OrderLine lineOf(final ProductId productId, final int quantity) {
+        return new OrderLineBuilder()
+                .withValidValues()
+                .withProductId(productId)
+                .withQuantity(new Quantity(quantity))
+                .build();
     }
 }

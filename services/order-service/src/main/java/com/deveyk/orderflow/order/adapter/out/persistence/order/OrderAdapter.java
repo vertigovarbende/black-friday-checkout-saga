@@ -2,6 +2,7 @@ package com.deveyk.orderflow.order.adapter.out.persistence.order;
 
 import com.deveyk.orderflow.order.application.order.port.OrderReadPort;
 import com.deveyk.orderflow.order.application.order.port.OrderSavePort;
+import com.deveyk.orderflow.order.domain.common.model.ProductId;
 import com.deveyk.orderflow.order.domain.order.exception.OrderNotFoundException;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderId;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Optional;
 
 @Component
@@ -22,6 +24,11 @@ class OrderAdapter implements OrderReadPort, OrderSavePort {
     @Override
     public Optional<Order> findById(final OrderId orderId) {
         return orderRepository.findWithLinesById(orderId.value()).map(OrderEntityToDomainMapper::toDomain);
+    }
+
+    @Override
+    public long sumQuantityOrderedSince(final ProductId productId, final Instant since) {
+        return orderRepository.sumQuantityByProductIdPlacedSince(productId.value(), since);
     }
 
     @Override

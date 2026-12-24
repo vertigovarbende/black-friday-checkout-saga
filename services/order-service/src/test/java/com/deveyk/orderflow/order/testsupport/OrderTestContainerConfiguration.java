@@ -61,6 +61,9 @@ public abstract class OrderTestContainerConfiguration extends LogTrackerConfigur
     @Autowired
     private OrderDatabaseCleaner databaseCleaner;
 
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
     protected OrderflowMockMvc orderflowMockMvc;
 
     protected MessagePublisher messagePublisher;
@@ -72,8 +75,8 @@ public abstract class OrderTestContainerConfiguration extends LogTrackerConfigur
 
     // Rate limit kovaları testler arasında taşınmasın: aynı müşteri birçok testte sipariş verir.
     @BeforeEach
-    void cleanRedis(@Autowired final StringRedisTemplate redis) {
-        redis.execute((RedisCallback<Void>) connection -> flushDb(connection));
+    void cleanRedis() {
+        flushRedis();
     }
 
     @BeforeEach
@@ -89,6 +92,11 @@ public abstract class OrderTestContainerConfiguration extends LogTrackerConfigur
     @AfterEach
     void closeMessagePublisher() {
         messagePublisher.close();
+    }
+
+    // Redis'in boş açılması (deney 7.6): testte kapının yeniden kurulmasını görmek için de.
+    protected void flushRedis() {
+        redisTemplate.execute((RedisCallback<Void>) connection -> flushDb(connection));
     }
 
     private static Void flushDb(final RedisConnection connection) {

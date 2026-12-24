@@ -2,11 +2,13 @@ package com.deveyk.orderflow.order.testsupport.fake;
 
 import com.deveyk.orderflow.order.application.order.port.OrderReadPort;
 import com.deveyk.orderflow.order.application.order.port.OrderSavePort;
+import com.deveyk.orderflow.order.domain.common.model.ProductId;
 import com.deveyk.orderflow.order.domain.order.exception.OrderNotFoundException;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderId;
 import org.springframework.dao.OptimisticLockingFailureException;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -20,6 +22,16 @@ public class InMemoryOrderAdapter implements OrderReadPort, OrderSavePort {
     @Override
     public Optional<Order> findById(final OrderId orderId) {
         return Optional.ofNullable(orders.get(orderId)).map(stored -> copy(stored, stored.getVersion()));
+    }
+
+    @Override
+    public long sumQuantityOrderedSince(final ProductId productId, final Instant since) {
+        return orders.values().stream()
+                .filter(order -> !order.getPlacedAt().isBefore(since))
+                .flatMap(order -> order.getLines().stream())
+                .filter(line -> line.getProductId().equals(productId))
+                .mapToLong(line -> line.getQuantity().value())
+                .sum();
     }
 
     @Override
