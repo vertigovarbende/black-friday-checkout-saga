@@ -359,6 +359,9 @@ services:
         condition: service_healthy
       kafka-3:
         condition: service_healthy
+      # Timeout taramasının kilidi Redis'siz de çalışır (kilitsiz); sıra sadece ilk turlar kilitli olsun diye.
+      redis:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
     mem_limit: 768m

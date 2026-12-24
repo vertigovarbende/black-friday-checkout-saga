@@ -10,6 +10,11 @@ spring:
   # Ortak consumer / producer ayarları shared-kafka'dan varsayılan olarak gelir (KafkaDefaultsEnvironmentPostProcessor).
   kafka:
     bootstrap-servers: localhost:9092,localhost:9094,localhost:9096
+  # Timeout'lar (komut 200 ms, bağlantı 1 sn) shared-redis'ten varsayılan olarak gelir (09 §2).
+  data:
+    redis:
+      host: localhost
+      port: 6379
 
 server:
   port: 8087   # 8081 order, 8082 product, 8083 Kafka Connect, 8084 payment, 8085 notification, 8086 feed
@@ -38,6 +43,9 @@ orderflow:
       interval: 5s
       initial-delay: 5s
       batch-size: 100
+      # Taramanın kilidi (09 §7): bir turun en uzun süresinden uzun. Kilidi tutan replika ölürse diğerleri en fazla
+      # bu kadar bekler.
+      lock-ttl: 30s
   # orchestrator-service'in açtığı topic'ler (yedi komut, Debezium heartbeat). Compose'da 3 broker; testlerde tek
   # broker olduğu için RF ve min ISR 1.
   kafka:
