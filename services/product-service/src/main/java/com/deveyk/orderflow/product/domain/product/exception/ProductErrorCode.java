@@ -64,6 +64,21 @@ public enum ProductErrorCode implements ErrorCode {
             "PRD_011",
             "RESERVED_STOCK_INSUFFICIENT",
             "Product {0} has {1} reserved, cannot release or commit {2}"
+    ),
+    FLASH_SALE_QUANTITY_INVALID(
+            "PRD_012",
+            "FLASH_SALE_QUANTITY_INVALID",
+            "Flash sale quantity must be at least 1: {0}"
+    ),
+    FLASH_SALE_PERIOD_INVALID(
+            "PRD_013",
+            "FLASH_SALE_PERIOD_INVALID",
+            "Flash sale must end after it starts: {0} - {1}"
+    ),
+    FLASH_SALE_EXCEEDS_AVAILABLE(
+            "PRD_014",
+            "FLASH_SALE_EXCEEDS_AVAILABLE",
+            "Product {0} has {1} available, flash sale of {2} requested"
     );
 
     private final String code;

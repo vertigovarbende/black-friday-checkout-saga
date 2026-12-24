@@ -2,6 +2,8 @@ package com.deveyk.orderflow.order.adapter.out.persistence.product;
 
 import com.deveyk.orderflow.order.domain.common.model.Money;
 import com.deveyk.orderflow.order.domain.common.model.ProductId;
+import com.deveyk.orderflow.order.domain.common.model.Quantity;
+import com.deveyk.orderflow.order.domain.product.model.FlashSale;
 import com.deveyk.orderflow.order.domain.product.model.ProductSnapshot;
 import com.deveyk.orderflow.order.testsupport.OrderTestContainerConfiguration;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
@@ -91,7 +93,7 @@ class ProductSnapshotAdapterIT extends OrderTestContainerConfiguration {
         // When
         transactionTemplate.executeWithoutResult(status -> {
             final ProductSnapshot product = productSnapshotAdapter.findById(productId).orElseThrow();
-            product.applyChange("Studio Monitor II", NEW_PRICE, 2L);
+            product.applyChange("Studio Monitor II", NEW_PRICE, null, 2L);
             productSnapshotAdapter.update(product);
         });
 
@@ -111,10 +113,10 @@ class ProductSnapshotAdapterIT extends OrderTestContainerConfiguration {
         final ProductSnapshot stale = productSnapshotAdapter.findById(productId).orElseThrow();
         transactionTemplate.executeWithoutResult(status -> {
             final ProductSnapshot current = productSnapshotAdapter.findById(productId).orElseThrow();
-            current.applyChange("Studio Monitor II", NEW_PRICE, 2L);
+            current.applyChange("Studio Monitor II", NEW_PRICE, null, 2L);
             productSnapshotAdapter.update(current);
         });
-        stale.applyChange("Studio Monitor III", NEW_PRICE, 3L);
+        stale.applyChange("Studio Monitor III", NEW_PRICE, null, 3L);
 
         // When / Then
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> productSnapshotAdapter.update(stale)))
@@ -131,6 +133,32 @@ class ProductSnapshotAdapterIT extends OrderTestContainerConfiguration {
         // When / Then
         assertThatThrownBy(() -> productSnapshotAdapter.update(product))
                 .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    @DisplayName("Flash sale yazılır ve geri okunur; satışsız yeni sürüm satışı siler")
+    void givenFlashSale_whenUpdateAndClear_thenFlashSaleRoundTrips() {
+        // Given
+        final ProductId productId = createSnapshot(1L);
+        final FlashSale sale = new FlashSale(new Quantity(5), OrderValidTestData.NOW, OrderValidTestData.NOW.plusSeconds(3600));
+
+        // When
+        transactionTemplate.executeWithoutResult(status -> {
+            final ProductSnapshot product = productSnapshotAdapter.findById(productId).orElseThrow();
+            product.applyChange("Studio Monitor", NEW_PRICE, sale, 2L);
+            productSnapshotAdapter.update(product);
+        });
+        final FlashSale saved = productSnapshotAdapter.findById(productId).orElseThrow().getFlashSale();
+
+        transactionTemplate.executeWithoutResult(status -> {
+            final ProductSnapshot product = productSnapshotAdapter.findById(productId).orElseThrow();
+            product.applyChange("Studio Monitor", NEW_PRICE, null, 3L);
+            productSnapshotAdapter.update(product);
+        });
+
+        // Then
+        assertThat(saved).isEqualTo(sale);
+        assertThat(productSnapshotAdapter.findById(productId).orElseThrow().getFlashSale()).isNull();
     }
 
     private ProductId createSnapshot(final long productVersion) {

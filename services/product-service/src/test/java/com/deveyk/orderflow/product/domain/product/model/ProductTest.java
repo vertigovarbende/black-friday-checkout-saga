@@ -2,6 +2,7 @@ package com.deveyk.orderflow.product.domain.product.model;
 
 import com.deveyk.orderflow.product.domain.common.model.Money;
 import com.deveyk.orderflow.product.domain.common.model.Quantity;
+import com.deveyk.orderflow.product.domain.product.exception.FlashSaleExceedsAvailableException;
 import com.deveyk.orderflow.product.domain.product.exception.InsufficientStockException;
 import com.deveyk.orderflow.product.domain.product.exception.ProductErrorCode;
 import com.deveyk.orderflow.product.testsupport.ProductValidTestData;
@@ -218,5 +219,66 @@ class ProductTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(ProductErrorCode.PRODUCT_NAME_REQUIRED));
         assertThat(product.getName()).isEqualTo(ProductValidTestData.Product.NAME);
         assertThat(product.getCatalogVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Flash sale şimdi başlar: miktar ve bitiş kaydedilir, zamanlar milisaniyeye kırpılır, katalog sürümü artar")
+    void givenEnoughStock_whenStartFlashSale_thenSaleSetAndCatalogVersionIncreases() {
+        // Given
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
+
+        // When
+        product.startFlashSale(new Quantity(10), ProductValidTestData.LATER, ProductValidTestData.NOW.plusNanos(123_456_789));
+
+        // Then
+        assertThat(product.getFlashSale()).isEqualTo(new FlashSale(new Quantity(10), ProductValidTestData.NOW.plusMillis(123), ProductValidTestData.LATER));
+        assertThat(product.getCatalogVersion()).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("Flash sale kullanılabilir stoktan büyük olamaz (10 eldeki, 3 ayrılmış → en fazla 7): 422 PRD_014, ürün değişmez")
+    void givenQuantityAboveAvailable_whenStartFlashSale_thenRejectedAndUnchanged() {
+        // Given
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .withReserved(3)
+                .build();
+
+        // When / Then
+        assertThatThrownBy(() -> product.startFlashSale(new Quantity(8), ProductValidTestData.LATER, ProductValidTestData.NOW))
+                .isInstanceOf(FlashSaleExceedsAvailableException.class);
+        assertThat(product.getFlashSale()).isNull();
+        assertThat(product.getCatalogVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Bitişi şimdiden sonra olmayan flash sale reddedilir: PRD_013")
+    void givenEndNotAfterNow_whenStartFlashSale_thenRejected() {
+        // Given
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
+
+        // When / Then
+        assertThatThrownBy(() -> product.startFlashSale(new Quantity(5), ProductValidTestData.NOW, ProductValidTestData.NOW))
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ProductErrorCode.FLASH_SALE_PERIOD_INVALID));
+        assertThat(product.getFlashSale()).isNull();
+    }
+
+    @Test
+    @DisplayName("Sıfır adetlik flash sale reddedilir: PRD_012")
+    void givenZeroQuantity_whenStartFlashSale_thenRejected() {
+        // Given
+        final Product product = new ProductBuilder()
+                .withValidValues()
+                .build();
+
+        // When / Then
+        assertThatThrownBy(() -> product.startFlashSale(Quantity.ZERO, ProductValidTestData.LATER, ProductValidTestData.NOW))
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ProductErrorCode.FLASH_SALE_QUANTITY_INVALID));
     }
 }

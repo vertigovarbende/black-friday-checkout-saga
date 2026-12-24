@@ -3,6 +3,7 @@ package com.deveyk.orderflow.product.adapter.out.persistence.product;
 import com.deveyk.orderflow.product.domain.common.model.Money;
 import com.deveyk.orderflow.product.domain.common.model.ProductId;
 import com.deveyk.orderflow.product.domain.common.model.Quantity;
+import com.deveyk.orderflow.product.domain.product.model.FlashSale;
 import com.deveyk.orderflow.product.domain.product.model.Product;
 import com.deveyk.orderflow.product.testsupport.ProductTestContainerConfiguration;
 import com.deveyk.orderflow.product.testsupport.ProductValidTestData;
@@ -82,6 +83,30 @@ class ProductAdapterIT extends ProductTestContainerConfiguration {
         assertThat(found.getUnitPrice()).isEqualTo(newPrice);
         assertThat(found.getCatalogVersion()).isEqualTo(2L);
         assertThat(found.getVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Flash sale yazılır ve geri okunur; başka bir güncelleme satışı silmez")
+    void givenFlashSaleStarted_whenUpdateAndChangeAgain_thenFlashSaleRoundTrips() {
+        // Given
+        final FlashSale expected = new FlashSale(new Quantity(5), ProductValidTestData.NOW, ProductValidTestData.LATER);
+
+        // When
+        transactionTemplate.executeWithoutResult(status -> {
+            final Product product = productAdapter.findById(PRODUCT_ID).orElseThrow();
+            product.startFlashSale(new Quantity(5), ProductValidTestData.LATER, ProductValidTestData.NOW);
+            productAdapter.update(product);
+        });
+        transactionTemplate.executeWithoutResult(status -> {
+            final Product product = productAdapter.findById(PRODUCT_ID).orElseThrow();
+            product.reserve(new Quantity(1));
+            productAdapter.update(product);
+        });
+
+        // Then
+        final Product found = productAdapter.findById(PRODUCT_ID).orElseThrow();
+        assertThat(found.getFlashSale()).isEqualTo(expected);
+        assertThat(found.getCatalogVersion()).isEqualTo(2L);
     }
 
     @Test

@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 // Satırlar seed'den gelir; bu adımda ürün oluşturulmaz, sadece güncellenir.
@@ -40,6 +41,15 @@ class ProductEntity extends BaseEntity {
     @Column(name = "catalog_version", nullable = false)
     private long catalogVersion;
 
+    @Column(name = "flash_sale_quantity")
+    private Integer flashSaleQuantity;
+
+    @Column(name = "flash_sale_starts_at")
+    private Instant flashSaleStartsAt;
+
+    @Column(name = "flash_sale_ends_at")
+    private Instant flashSaleEndsAt;
+
     void applyState(final String name, final BigDecimal unitPrice, final String currency,
                     final int onHand, final int reserved, final long catalogVersion) {
         this.name = name;
@@ -48,5 +58,11 @@ class ProductEntity extends BaseEntity {
         this.onHand = onHand;
         this.reserved = reserved;
         this.catalogVersion = catalogVersion;
+    }
+
+    void applyFlashSale(final Integer quantity, final Instant startsAt, final Instant endsAt) {
+        this.flashSaleQuantity = quantity;
+        this.flashSaleStartsAt = startsAt;
+        this.flashSaleEndsAt = endsAt;
     }
 }

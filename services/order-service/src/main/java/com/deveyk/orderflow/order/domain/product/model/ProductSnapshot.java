@@ -8,8 +8,11 @@ import com.deveyk.orderflow.shared.domain.exception.DomainValidationException;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.time.Instant;
+
 // Ürünün order-service'teki yerel kopyası; product.changed ile oluşturulur ve güncellenir
 // productVersion ürünün product-service'teki sürümüdür; AggregateRoot.version ise bu kopyanın optimistic lock sürümü.
+// flashSale product-service'in tanımladığı satış (09 §6); hiç tanımlanmadıysa null.
 @Getter
 public class ProductSnapshot extends AggregateRoot<ProductId> {
 
@@ -19,11 +22,13 @@ public class ProductSnapshot extends AggregateRoot<ProductId> {
     private String name;
     private Money unitPrice;
     private long productVersion;
+    private FlashSale flashSale;
 
     @Builder(builderMethodName = "rehydrate", builderClassName = "Rehydrator")
     private ProductSnapshot(final ProductId id,
                             final String name,
                             final Money unitPrice,
+                            final FlashSale flashSale,
                             final long productVersion,
                             final long version) {
 
@@ -36,6 +41,7 @@ public class ProductSnapshot extends AggregateRoot<ProductId> {
         this.id = id;
         this.name = name;
         this.unitPrice = unitPrice;
+        this.flashSale = flashSale;
         this.productVersion = productVersion;
         restoreVersion(version);
     }
@@ -43,13 +49,14 @@ public class ProductSnapshot extends AggregateRoot<ProductId> {
     public static ProductSnapshot create(final ProductId id,
                                          final String name,
                                          final Money unitPrice,
+                                         final FlashSale flashSale,
                                          final long productVersion) {
 
-        return new ProductSnapshot(id, name, unitPrice, productVersion, 0L);
+        return new ProductSnapshot(id, name, unitPrice, flashSale, productVersion, 0L);
     }
 
     // Daha yeni bir sürümü uygular. Aynı ya da eski sürüm (yeniden yayın, geç gelen kopya) hiçbir şeyi değiştirmez: false.
-    public boolean applyChange(final String name, final Money unitPrice, final long productVersion) {
+    public boolean applyChange(final String name, final Money unitPrice, final FlashSale flashSale, final long productVersion) {
 
         if (productVersion <= this.productVersion) {
             return false;
@@ -59,8 +66,14 @@ public class ProductSnapshot extends AggregateRoot<ProductId> {
 
         this.name = name;
         this.unitPrice = unitPrice;
+        this.flashSale = flashSale;
         this.productVersion = productVersion;
         return true;
+    }
+
+    // Siparişin bu ürünlü satırları stok kapısından geçer mi?
+    public boolean isInFlashSaleAt(final Instant now) {
+        return flashSale != null && flashSale.isActiveAt(now);
     }
 
     private static void validate(final String name, final Money unitPrice, final long productVersion) {

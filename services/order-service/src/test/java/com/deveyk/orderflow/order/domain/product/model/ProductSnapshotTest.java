@@ -1,6 +1,7 @@
 package com.deveyk.orderflow.order.domain.product.model;
 
 import com.deveyk.orderflow.order.domain.common.model.Money;
+import com.deveyk.orderflow.order.domain.common.model.Quantity;
 import com.deveyk.orderflow.order.domain.product.exception.ProductSnapshotErrorCode;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.order.testsupport.builder.ProductSnapshotBuilder;
@@ -38,7 +39,7 @@ class ProductSnapshotTest {
     void givenValidValues_whenCreate_thenFieldsAndVersionsSet() {
         // When
         final ProductSnapshot product = ProductSnapshot.create(OrderValidTestData.Product.PRODUCT_ID,
-                OrderValidTestData.Product.NAME, OrderValidTestData.Product.UNIT_PRICE_MONEY, 3L);
+                OrderValidTestData.Product.NAME, OrderValidTestData.Product.UNIT_PRICE_MONEY, null, 3L);
 
         // Then
         assertThat(product.getName()).isEqualTo(OrderValidTestData.Product.NAME);
@@ -64,7 +65,7 @@ class ProductSnapshotTest {
         final Money newPrice = new Money(new BigDecimal("279.90"), TRY);
 
         // When
-        final boolean applied = product.applyChange("Wireless Headphones Pro", newPrice, 3L);
+        final boolean applied = product.applyChange("Wireless Headphones Pro", newPrice, null, 3L);
 
         // Then
         assertThat(applied).isTrue();
@@ -81,7 +82,7 @@ class ProductSnapshotTest {
         final ProductSnapshot product = new ProductSnapshotBuilder().withValidValues().withProductVersion(2L).build();
 
         // When
-        final boolean applied = product.applyChange("Old Name", new Money(new BigDecimal("1.00"), TRY), incomingVersion);
+        final boolean applied = product.applyChange("Old Name", new Money(new BigDecimal("1.00"), TRY), null, incomingVersion);
 
         // Then
         assertThat(applied).isFalse();
@@ -97,7 +98,7 @@ class ProductSnapshotTest {
         final ProductSnapshot product = new ProductSnapshotBuilder().withValidValues().withProductVersion(2L).build();
 
         // When / Then
-        assertThatThrownBy(() -> product.applyChange(" ", new Money(new BigDecimal("279.90"), TRY), 3L))
+        assertThatThrownBy(() -> product.applyChange(" ", new Money(new BigDecimal("279.90"), TRY), null, 3L))
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ProductSnapshotErrorCode.PRODUCT_NAME_REQUIRED));
         assertThat(product.getName()).isEqualTo(OrderValidTestData.Product.NAME);
@@ -151,5 +152,41 @@ class ProductSnapshotTest {
                 .withUnitPrice(new Money(BigDecimal.ZERO, TRY)).build())
                 .isInstanceOfSatisfying(DomainValidationException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ProductSnapshotErrorCode.UNIT_PRICE_MUST_BE_POSITIVE));
+    }
+
+    @Test
+    @DisplayName("Daha yeni sürüm flash sale'i de getirir; satış [startsAt, endsAt) aralığında sürer")
+    void givenNewerVersionWithFlashSale_whenApplyChange_thenInFlashSaleOnlyDuringSale() {
+        // Given
+        final ProductSnapshot product = new ProductSnapshotBuilder().withValidValues().withProductVersion(1L).build();
+        final FlashSale sale = new FlashSale(new Quantity(5), OrderValidTestData.NOW, OrderValidTestData.NOW.plusSeconds(60));
+
+        // When
+        product.applyChange(OrderValidTestData.Product.NAME, OrderValidTestData.Product.UNIT_PRICE_MONEY, sale, 2L);
+
+        // Then
+        assertThat(product.getFlashSale()).isEqualTo(sale);
+        assertThat(product.isInFlashSaleAt(OrderValidTestData.NOW.minusMillis(1))).isFalse();
+        assertThat(product.isInFlashSaleAt(OrderValidTestData.NOW)).isTrue();
+        assertThat(product.isInFlashSaleAt(OrderValidTestData.NOW.plusSeconds(60))).isFalse();
+    }
+
+    @Test
+    @DisplayName("Satışı olmayan kopya hiçbir anda flash sale'de değildir")
+    void givenNoFlashSale_whenIsInFlashSaleAt_thenFalse() {
+        // Given
+        final ProductSnapshot product = new ProductSnapshotBuilder().withValidValues().build();
+
+        // When / Then
+        assertThat(product.isInFlashSaleAt(OrderValidTestData.NOW)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Bitişi başlangıcından sonra olmayan flash sale kurulamaz: ORD_208")
+    void givenEndNotAfterStart_whenCreateFlashSale_thenRejected() {
+        // When / Then
+        assertThatThrownBy(() -> new FlashSale(new Quantity(5), OrderValidTestData.NOW, OrderValidTestData.NOW))
+                .isInstanceOfSatisfying(DomainValidationException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ProductSnapshotErrorCode.FLASH_SALE_PERIOD_INVALID));
     }
 }
