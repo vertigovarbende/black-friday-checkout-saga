@@ -1,10 +1,16 @@
 package com.deveyk.orderflow.order.application.order.handler;
 
+import com.deveyk.orderflow.order.application.order.model.FlashSaleGateLine;
+import com.deveyk.orderflow.order.application.order.model.FlashSaleGateResult;
+import com.deveyk.orderflow.order.application.order.port.FlashSaleGatePort;
 import com.deveyk.orderflow.order.application.order.port.OrderDomainEventPort;
+import com.deveyk.orderflow.order.application.order.port.OrderReadPort;
 import com.deveyk.orderflow.order.application.order.port.OrderSavePort;
 import com.deveyk.orderflow.order.application.order.usecase.PlaceOrderUseCase;
 import com.deveyk.orderflow.order.application.product.port.ProductSnapshotReadPort;
 import com.deveyk.orderflow.order.domain.common.model.ProductId;
+import com.deveyk.orderflow.order.domain.common.model.Quantity;
+import com.deveyk.orderflow.order.domain.order.exception.FlashSaleSoldOutException;
 import com.deveyk.orderflow.order.domain.order.exception.ProductNotAvailableException;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderLine;
@@ -16,6 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +37,9 @@ public class PlaceOrderUseCaseHandler implements UseCaseHandler<Order, PlaceOrde
 
     private final ProductSnapshotReadPort productSnapshotReadPort;
     private final OrderSavePort orderSavePort;
+    private final OrderReadPort orderReadPort;
     private final OrderDomainEventPort orderDomainEventPort;
+    private final FlashSaleGatePort flashSaleGatePort;
     private final Clock clock;
 
     @Override
@@ -56,12 +65,55 @@ public class PlaceOrderUseCaseHandler implements UseCaseHandler<Order, PlaceOrde
                 .map(line -> toOrderLine(products.get(line.productId()), line))
                 .toList();
 
-        final Order order = Order.place(useCase.customerId(), lines, clock.instant());
+        final Instant now = clock.instant();
+        final Order order = Order.place(useCase.customerId(), lines, now);
+        this.passFlashSaleGate(order, products, now);
         orderSavePort.create(order);
         orderDomainEventPort.publishOrderCreated(order);
 
         log.info("Order placed orderId={} customerId={} lines={}", order.getId().value(), order.getCustomerId().value(), order.getLines().size());
         return order;
+    }
+
+    private void passFlashSaleGate(final Order order, final Map<ProductId, ProductSnapshot> products, final Instant now) {
+
+        final List<FlashSaleGateLine> gateLines = order.getLines().stream()
+                .filter(line -> products.get(line.getProductId()).isInFlashSaleAt(now))
+                .map(line -> new FlashSaleGateLine(line.getProductId(), products.get(line.getProductId()).getFlashSale(), line.getQuantity()))
+                .toList();
+
+        if (gateLines.isEmpty()) {
+            return;
+        }
+
+        FlashSaleGateResult result = flashSaleGatePort.take(gateLines);
+
+        if (result.outcome() == FlashSaleGateResult.Outcome.MISSING) {
+            seedGates(gateLines, result.productIds());
+            result = flashSaleGatePort.take(gateLines);
+        }
+
+        // Kurulduktan hemen sonra yine MISSING: kapının ömrü (satışın sonu) o arada doldu; satış bitti, tükendi sayılır.
+        if (result.outcome() != FlashSaleGateResult.Outcome.TAKEN) {
+            throw new FlashSaleSoldOutException(result.productIds());
+        }
+    }
+
+    private void seedGates(final List<FlashSaleGateLine> gateLines, final List<ProductId> missing) {
+
+        for (final FlashSaleGateLine line : gateLines) {
+
+            if (!missing.contains(line.productId())) {
+                continue;
+            }
+
+            final long ordered = orderReadPort.sumQuantityOrderedSince(line.productId(), line.flashSale().startsAt());
+            final int remaining = (int) Math.max(0, line.flashSale().quantity().value() - ordered);
+            flashSaleGatePort.seed(line.productId(), line.flashSale(), new Quantity(remaining));
+
+            log.info("Flash sale gate seeded productId={} startsAt={} quantity={} ordered={} remaining={}", line.productId().value(),
+                    line.flashSale().startsAt(), line.flashSale().quantity().value(), ordered, remaining);
+        }
     }
 
     private static OrderLine toOrderLine(final ProductSnapshot product, final PlaceOrderUseCase.Line line) {

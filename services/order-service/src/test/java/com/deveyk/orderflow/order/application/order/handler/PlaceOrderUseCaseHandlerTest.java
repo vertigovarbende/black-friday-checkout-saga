@@ -6,15 +6,20 @@ import com.deveyk.orderflow.order.application.product.port.ProductSnapshotReadPo
 import com.deveyk.orderflow.order.domain.common.model.Money;
 import com.deveyk.orderflow.order.domain.common.model.ProductId;
 import com.deveyk.orderflow.order.domain.common.model.Quantity;
+import com.deveyk.orderflow.order.domain.order.exception.FlashSaleSoldOutException;
 import com.deveyk.orderflow.order.domain.order.exception.OrderErrorCode;
 import com.deveyk.orderflow.order.domain.order.exception.ProductNotAvailableException;
 import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderLine;
 import com.deveyk.orderflow.order.domain.order.model.OrderStatus;
+import com.deveyk.orderflow.order.domain.product.model.FlashSale;
 import com.deveyk.orderflow.order.domain.product.model.ProductSnapshot;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
+import com.deveyk.orderflow.order.testsupport.builder.OrderBuilder;
+import com.deveyk.orderflow.order.testsupport.builder.OrderLineBuilder;
 import com.deveyk.orderflow.order.testsupport.builder.PlaceOrderUseCaseBuilder;
 import com.deveyk.orderflow.order.testsupport.builder.ProductSnapshotBuilder;
+import com.deveyk.orderflow.order.testsupport.fake.InMemoryFlashSaleGateAdapter;
 import com.deveyk.orderflow.order.testsupport.fake.InMemoryOrderAdapter;
 import com.deveyk.orderflow.shared.testsupport.OrderflowUnitTest;
 import com.deveyk.orderflow.shared.testsupport.time.MutableClock;
@@ -55,13 +60,15 @@ class PlaceOrderUseCaseHandlerTest extends OrderflowUnitTest {
 
     private final InMemoryOrderAdapter orderAdapter = new InMemoryOrderAdapter();
 
+    private final InMemoryFlashSaleGateAdapter flashSaleGate = new InMemoryFlashSaleGateAdapter();
+
     private final MutableClock clock = MutableClock.at(NOW);
 
     private PlaceOrderUseCaseHandler handler;
 
     @BeforeEach
     void setUpHandler() {
-        handler = new PlaceOrderUseCaseHandler(productSnapshotReadPort, orderAdapter, orderDomainEventPort, clock);
+        handler = new PlaceOrderUseCaseHandler(productSnapshotReadPort, orderAdapter, orderAdapter, orderDomainEventPort, flashSaleGate, clock);
     }
 
     @Test
@@ -141,5 +148,84 @@ class PlaceOrderUseCaseHandlerTest extends OrderflowUnitTest {
         // Then
         assertThat(placed.getPlacedAt()).isEqualTo(NOW.plusSeconds(300));
         assertThat(placed.getLastModifiedAt()).isEqualTo(NOW.plusSeconds(300));
+    }
+
+    @Test
+    @DisplayName("Satışta olmayan ürünün siparişi stok kapısına hiç gitmez")
+    void givenNoFlashSale_whenHandle_thenGateNotUsed() {
+        // Given
+        final PlaceOrderUseCase useCase = new PlaceOrderUseCaseBuilder()
+                .withValidValues()
+                .build();
+        Mockito.when(productSnapshotReadPort.findAllByIds(Set.of(HEADPHONES.getId())))
+                .thenReturn(List.of(HEADPHONES));
+
+        // When
+        handler.handle(useCase);
+
+        // Then
+        assertThat(flashSaleGate.takeCalls()).isZero();
+    }
+
+    @Test
+    @DisplayName("Kapı yoksa veritabanından kurulur (satış 5, önceden 3 sipariş → 2 kalır); 2'lik sipariş geçer, sonraki tükenir ve kaydedilmez")
+    void givenMissingGate_whenHandle_thenGateSeededFromOrdersAndThenSoldOut() {
+        // Given
+        final FlashSale sale = new FlashSale(new Quantity(5), NOW.minusSeconds(60), NOW.plusSeconds(3600));
+        final ProductSnapshot flashProduct = new ProductSnapshotBuilder()
+                .withValidValues()
+                .withFlashSale(sale)
+                .build();
+        final OrderLine earlierLine = new OrderLineBuilder()
+                .withValidValues()
+                .withQuantity(new Quantity(3))
+                .build();
+        orderAdapter.create(new OrderBuilder()
+                .withValidValues()
+                .withLines(List.of(earlierLine))
+                .build());
+        Mockito.when(productSnapshotReadPort.findAllByIds(Set.of(flashProduct.getId())))
+                .thenReturn(List.of(flashProduct));
+
+        // When
+        handler.handle(new PlaceOrderUseCaseBuilder()
+                .withCustomerId(OrderValidTestData.Customer.CUSTOMER_ID)
+                .withLine(flashProduct.getId(), 2)
+                .build());
+
+        // Then
+        assertThat(flashSaleGate.remaining(flashProduct.getId(), sale)).isZero();
+        assertThatThrownBy(() -> handler.handle(new PlaceOrderUseCaseBuilder()
+                .withCustomerId(OrderValidTestData.Customer.CUSTOMER_ID)
+                .withLine(flashProduct.getId(), 1)
+                .build()))
+                .isInstanceOfSatisfying(FlashSaleSoldOutException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(OrderErrorCode.FLASH_SALE_SOLD_OUT));
+        assertThat(orderAdapter.storedCount()).isEqualTo(2);
+
+        // Verify
+        Mockito.verify(orderDomainEventPort, Mockito.times(1)).publishOrderCreated(Mockito.any());
+    }
+
+    @Test
+    @DisplayName("Satış bittiyse (şimdi ≥ endsAt) sipariş kapıya gitmez")
+    void givenEndedFlashSale_whenHandle_thenGateNotUsed() {
+        // Given
+        final FlashSale sale = new FlashSale(new Quantity(1), NOW.minusSeconds(3600), NOW);
+        final ProductSnapshot flashProduct = new ProductSnapshotBuilder()
+                .withValidValues()
+                .withFlashSale(sale)
+                .build();
+        Mockito.when(productSnapshotReadPort.findAllByIds(Set.of(flashProduct.getId())))
+                .thenReturn(List.of(flashProduct));
+
+        // When
+        handler.handle(new PlaceOrderUseCaseBuilder()
+                .withCustomerId(OrderValidTestData.Customer.CUSTOMER_ID)
+                .withLine(flashProduct.getId(), 5)
+                .build());
+
+        // Then
+        assertThat(flashSaleGate.takeCalls()).isZero();
     }
 }

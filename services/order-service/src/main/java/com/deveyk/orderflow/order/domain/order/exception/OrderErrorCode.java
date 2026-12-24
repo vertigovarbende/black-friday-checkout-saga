@@ -124,6 +124,11 @@ public enum OrderErrorCode implements ErrorCode {
             "ORD_023",
             "PRODUCT_NOT_AVAILABLE",
             "Products are not available for ordering: {0}"
+    ),
+    FLASH_SALE_SOLD_OUT(
+            "ORD_024",
+            "FLASH_SALE_SOLD_OUT",
+            "Flash sale is sold out for products: {0}"
     );
 
     private final String code;
