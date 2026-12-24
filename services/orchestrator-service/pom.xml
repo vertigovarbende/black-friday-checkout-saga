@@ -96,6 +96,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
+        <!-- SagaTimeoutJob'un kilidi (09 §7): replikalar arasında aynı anda tek tarama -->
+        <dependency>
+            <groupId>com.deveyk.orderflow</groupId>
+            <artifactId>shared-redis</artifactId>
+        </dependency>
         <!-- Sadece derleme zamanı; jar'a girmez -->
         <dependency>
             <groupId>org.projectlombok</groupId>

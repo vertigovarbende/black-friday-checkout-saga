@@ -1,6 +1,9 @@
 spring:
   kafka:
     bootstrap-servers: kafka-1:29092,kafka-2:29092,kafka-3:29092
+  data:
+    redis:
+      host: redis
 
 orderflow:
   datasource:

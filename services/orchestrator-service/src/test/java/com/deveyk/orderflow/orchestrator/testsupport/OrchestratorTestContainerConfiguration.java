@@ -12,10 +12,14 @@ import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfig
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -31,14 +35,14 @@ import java.util.List;
 @Import({OrchestratorDatabaseCleaner.class, OrchestratorTestTopicConfiguration.class})
 public abstract class OrchestratorTestContainerConfiguration extends LogTrackerConfiguration {
 
-    // Soğuk broker'da on listener'ın (30 consumer) gruba girmesi dakikalar sürebilir; sadece ilk test bekler.
     private static final Duration LISTENER_ASSIGNMENT_TIMEOUT = Duration.ofMinutes(5);
 
     protected static final PostgreSQLContainer POSTGRES = OrderflowContainers.postgres("orchestrator_service");
     protected static final KafkaContainer KAFKA = OrderflowContainers.kafka();
+    protected static final GenericContainer<?> REDIS = OrderflowContainers.redis();
 
     static {
-        Startables.deepStart(POSTGRES, KAFKA).join();
+        Startables.deepStart(POSTGRES, KAFKA, REDIS).join();
     }
 
     @DynamicPropertySource
@@ -49,6 +53,8 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
             registry.add("orderflow.datasource." + pool + ".password", POSTGRES::getPassword);
         }
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(OrderflowContainers.REDIS_PORT));
         registry.add("orderflow.kafka.topics.replication-factor", () -> "1");   // Tek broker: topic'ler RF 1 ile açılır.
         registry.add("orderflow.kafka.topics.min-insync-replicas", () -> "1");
         registry.add("management.tracing.export.otlp.enabled", () -> "false");
@@ -59,6 +65,9 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
     @Autowired
     private OrchestratorDatabaseCleaner databaseCleaner;
 
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
     protected MessagePublisher messagePublisher;
 
     protected OrderflowMockMvc orderflowMockMvc;
@@ -66,6 +75,12 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
     @BeforeEach
     void cleanDatabase() {
         databaseCleaner.clean();
+    }
+
+    // Bir testin bıraktığı görev kilidi bir sonrakinin turunu atlatmasın.
+    @BeforeEach
+    void cleanRedis() {
+        redisTemplate.execute((RedisCallback<Void>) connection -> flushDb(connection));
     }
 
     @BeforeEach
@@ -89,5 +104,10 @@ public abstract class OrchestratorTestContainerConfiguration extends LogTrackerC
     @AfterEach
     void closeMessagePublisher() {
         messagePublisher.close();
+    }
+
+    private static Void flushDb(final RedisConnection connection) {
+        connection.serverCommands().flushDb();
+        return null;
     }
 }
