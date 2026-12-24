@@ -2,7 +2,6 @@ package com.deveyk.orderflow.experiments.redis.pubsub;
 
 import jakarta.annotation.PreDestroy;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
-import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.types.RedisClientInfo;
@@ -91,7 +90,7 @@ public class PubSubController {
     }
 
     // count mesaj yayınlar (seq 0..count-1, sizeBytes dolgu, aralarında intervalMs). kill=<ad>&killAt=<seq>: o seq'ten
-    // önce o abonenin bağlantısı CLIENT KILL ile koparılır. Her sampleEvery mesajda CLIENT LIST'ten abonelerin
+    // önce o abonenin bağlantısı CLIENT KILL <addr> ile koparılır. Her sampleEvery mesajda CLIENT LIST'ten abonelerin
     // çıkış tamponu (omem) okunur.
     @PostMapping("/publish")
     public Map<String, Object> publish(@RequestParam(defaultValue = "10") final int count,
@@ -164,16 +163,19 @@ public class PubSubController {
         final String clientName = ExperimentSubscriber.CLIENT_NAME_PREFIX + name;
         for (final RedisClientInfo client : clientList()) {
             if (clientName.equals(client.get("name"))) {
-                final String id = client.get("id");
-                redis.execute((RedisCallback<Object>) connection -> kill(connection, id));
-                return clientName + " (id " + id + ")";
+                // CLIENT KILL ID tamsayı döner, Spring Data'nın ham execute'u durum cevabı bekler; adresle kill "OK" döner.
+                final String addr = client.get("addr");
+                final int colon = addr.lastIndexOf(':');
+                final String host = addr.substring(0, colon);
+                final int port = Integer.parseInt(addr.substring(colon + 1));
+                redis.execute((RedisCallback<Void>) connection -> {
+                    connection.serverCommands().killClient(host, port);
+                    return null;
+                });
+                return clientName + " (addr " + addr + ")";
             }
         }
         return clientName + " not found";
-    }
-
-    private static Object kill(final RedisConnection connection, final String id) {
-        return connection.execute("CLIENT", bytes("KILL"), bytes("ID"), bytes(id));
     }
 
     private void sampleOmem(final Map<String, Long> omemByName) {
@@ -187,10 +189,6 @@ public class PubSubController {
 
     private List<RedisClientInfo> clientList() {
         return redis.execute((RedisCallback<List<RedisClientInfo>>) connection -> connection.serverCommands().getClientList());
-    }
-
-    private static byte[] bytes(final String value) {
-        return value.getBytes(StandardCharsets.UTF_8);
     }
 
     private static void sleep(final long ms) {
