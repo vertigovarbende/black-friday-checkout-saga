@@ -15,8 +15,6 @@ import com.deveyk.orderflow.shared.messaging.exception.MessagingErrorCode;
 import java.math.BigDecimal;
 import java.util.Currency;
 
-// Panel için sadece sipariş, tutar / sebep ve olayın zamanı okunur; müşteri ve satırlar alınmaz. Olayın kimliği
-// zarfın eventId'si (EventJsonReader dolu olduğunu garanti eder).
 final class FeedEventPayloadToUseCaseMapper {
 
     private FeedEventPayloadToUseCaseMapper() {

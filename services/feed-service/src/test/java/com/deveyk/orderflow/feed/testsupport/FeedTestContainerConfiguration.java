@@ -44,6 +44,7 @@ public abstract class FeedTestContainerConfiguration extends LogTrackerConfigura
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(OrderflowContainers.REDIS_PORT));
         registry.add("management.tracing.export.otlp.enabled", () -> "false");
+        registry.add("orderflow.feed.consumer.enabled", () -> "false");
     }
 
     @Autowired
