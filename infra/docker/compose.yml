@@ -256,8 +256,8 @@ services:
       - "3000:3000"
 
   # ------------------------------------------------------------------ apps
-  # Jar'lar host'ta üretilir: mvn -pl services/order-service,services/product-service,services/payment-service,services/orchestrator-service,services/notification-service -am package -DskipTests
-  # IDE'den aynı servisi çalıştırırken onu burada açma: ikisi de aynı portu kullanır (8081, 8082, 8084, 8085, 8087).
+  # Jar'lar host'ta üretilir: mvn -pl services/order-service,services/product-service,services/payment-service,services/orchestrator-service,services/notification-service,services/feed-service -am package -DskipTests
+  # IDE'den aynı servisi çalıştırırken onu burada açma: ikisi de aynı portu kullanır (8081, 8082, 8084, 8085, 8086, 8087).
 
   order-service:
     build:
@@ -395,6 +395,30 @@ services:
       orderflow.logs: "true"
     ports:
       - "8085:8085"
+
+  # Veritabanı yok: Kafka'daki sipariş / ödeme olaylarını Redis Stream'e yazar (09 §8). Dört DLT'yi açılışta açar.
+  feed-service:
+    build:
+      context: ../../services/feed-service
+    image: orderflow/feed-service:local
+    profiles: [apps]
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka-1:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: compose
+    mem_limit: 512m
+    labels:
+      orderflow.logs: "true"
+    ports:
+      - "8086:8086"
 
 volumes:
   postgres-primary-data:
