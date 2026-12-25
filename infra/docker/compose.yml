@@ -414,6 +414,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
+      ORDERFLOW_FEED_CONSUMER_NAME: feed-1
     mem_limit: 512m
     labels:
       orderflow.logs: "true"

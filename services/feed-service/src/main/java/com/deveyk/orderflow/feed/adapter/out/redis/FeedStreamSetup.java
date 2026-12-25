@@ -55,7 +55,7 @@ class FeedStreamSetup {
         }
     }
 
-    // XCFGSET hatırlanan id'leri siler (deney 12.7): sadece ayar farklıysa çalışır, her yeniden başlatmada değil.
+
     private void configureIdempotency() {
 
         final Map<String, Object> info = pairs(redis.sync().xinfoStream(properties.key()));

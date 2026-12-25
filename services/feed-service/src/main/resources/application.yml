@@ -29,6 +29,20 @@ orderflow:
       max-length: 10000
       idempotency-window: 15m
       idempotency-max-size: 10000
+      dead-key: orderflow:feed:events:dead
+      dead-max-length: 1000
+    # Replika başına sabit ad (compose'da ORDERFLOW_FEED_CONSUMER_NAME).
+    consumer:
+      enabled: true
+      name: feed-local
+      batch-size: 100
+      block: 2s
+      claim-idle: 30s
+      max-deliveries: 3
+      retry-backoff: 1s
+      max-retry-backoff: 30s
+    live:
+      channel: orderflow:feed:live
 
 logging:
   level:
