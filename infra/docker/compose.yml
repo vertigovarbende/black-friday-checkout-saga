@@ -185,6 +185,19 @@ services:
     ports:
       - "8090:8080"
 
+  # Yük testi (10 §2, load-tests/k6): tek seferlik, servislerle aynı ağda; sonuçlar Prometheus'a remote write ile.
+  # docker compose -f infra/docker/compose.yml --profile tools run --rm k6 run -o experimental-prometheus-rw \
+  #   --tag testid=bf-10 -e PEAK=10 /scripts/black-friday.js
+  # k6 2.4'te bu çıkış deprecated (k6 3'te kalkacak, yerine opentelemetry çıkışı); 2.x'te çalışır.
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [tools]
+    environment:
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: p(95),p(99),avg,min,max
+    volumes:
+      - ../../load-tests/k6:/scripts:ro
+
   # ------------------------------------------------------------------ observability (08)
   # Veri container'ların içinde durur: stop / start'ta kalır, down'da silinir. Saklama süreleri 24 saat.
 
@@ -228,6 +241,8 @@ services:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=24h
+      # k6'nın sonuçları remote write ile gelir (10 §2)
+      - --web.enable-remote-write-receiver
     volumes:
       - ../observability/prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
     # IDE'den çalışan servisi scrape etmek için (Docker Desktop'ta zaten var; Linux'ta gerekli)
@@ -265,6 +280,7 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
     volumes:
       - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "3000:3000"
 
@@ -295,6 +311,8 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
+      # Trace örneklemesi (08 §13): yük koşusunda TRACING_SAMPLING=0.1, aksi halde hepsi.
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING:-1.0}
     # MaxRAMPercentage (Dockerfile) bu sınıra göre heap ayırır.
     mem_limit: 768m
     labels:
@@ -322,6 +340,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING:-1.0}
     mem_limit: 768m
     labels:
       orderflow.logs: "true"
@@ -348,6 +367,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING:-1.0}
     mem_limit: 768m
     labels:
       orderflow.logs: "true"
@@ -377,6 +397,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING:-1.0}
     mem_limit: 768m
     labels:
       orderflow.logs: "true"
@@ -403,6 +424,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING:-1.0}
     mem_limit: 768m
     labels:
       orderflow.logs: "true"
@@ -427,6 +449,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: compose
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING:-1.0}
       ORDERFLOW_FEED_CONSUMER_NAME: feed-1
     mem_limit: 512m
     labels:
