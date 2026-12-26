@@ -158,6 +158,20 @@ public class GlobalExceptionHandler {
 
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ErrorResponse handleTooManyRequestsException(final TooManyRequestsException exception,
+                                                        final HttpServletRequest request,
+                                                        final HttpServletResponse response) {
+
+        final String retryAfterSeconds = Long.toString(exception.retryAfterSeconds());
+        response.setHeader(HttpHeaders.RETRY_AFTER, retryAfterSeconds);
+        final ErrorResponse errorResponse = this.common(ErrorResponse.builder(), CommonErrorCode.TOO_MANY_REQUESTS, request, retryAfterSeconds);
+        this.logClientError(exception, errorResponse, ErrorFamily.RATE_LIMIT);
+        return errorResponse;
+
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleDataIntegrityViolationException(final DataIntegrityViolationException exception,

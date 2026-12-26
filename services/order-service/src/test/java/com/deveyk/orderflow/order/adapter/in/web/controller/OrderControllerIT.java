@@ -3,6 +3,7 @@ package com.deveyk.orderflow.order.adapter.in.web.controller;
 import com.deveyk.orderflow.order.adapter.in.web.request.PlaceOrderRequest;
 import com.deveyk.orderflow.order.application.order.port.OrderReadPort;
 import com.deveyk.orderflow.order.application.order.port.OrderSavePort;
+import com.deveyk.orderflow.order.application.product.port.ProductSnapshotSavePort;
 import com.deveyk.orderflow.order.domain.common.model.Quantity;
 import com.deveyk.orderflow.order.domain.order.exception.OrderErrorCode;
 import com.deveyk.orderflow.order.domain.order.model.CancellationReason;
@@ -10,16 +11,20 @@ import com.deveyk.orderflow.order.domain.order.model.Order;
 import com.deveyk.orderflow.order.domain.order.model.OrderId;
 import com.deveyk.orderflow.order.domain.order.model.OrderLine;
 import com.deveyk.orderflow.order.domain.order.model.OrderStatus;
+import com.deveyk.orderflow.order.domain.product.model.FlashSale;
+import com.deveyk.orderflow.order.domain.product.model.ProductSnapshot;
 import com.deveyk.orderflow.order.testsupport.OrderTestContainerConfiguration;
 import com.deveyk.orderflow.order.testsupport.OrderValidTestData;
 import com.deveyk.orderflow.order.testsupport.builder.OrderBuilder;
 import com.deveyk.orderflow.order.testsupport.builder.PlaceOrderRequestBuilder;
+import com.deveyk.orderflow.order.testsupport.builder.ProductSnapshotBuilder;
 import com.deveyk.orderflow.shared.messaging.EventDefinitions;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import com.deveyk.orderflow.shared.observability.OrderflowHeaders;
 import com.deveyk.orderflow.shared.testsupport.messaging.OutboxAssert;
 import com.deveyk.orderflow.shared.testsupport.web.OrderflowMockMvcRequestBuilders;
 import com.deveyk.orderflow.shared.testsupport.web.OrderflowMockResultMatchersBuilders;
+import com.deveyk.orderflow.shared.web.error.CommonErrorCode;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +34,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,6 +58,9 @@ class OrderControllerIT extends OrderTestContainerConfiguration {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private ProductSnapshotSavePort productSnapshotSavePort;
 
     @Test
     @DisplayName("Sipariş verilir: 202 döner; kaydedilen siparişin satırlarında ad ve fiyat ürün kopyasındandır")
@@ -101,6 +112,74 @@ class OrderControllerIT extends OrderTestContainerConfiguration {
         // Verify
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM orders", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM outbox_event", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("Müşteri 10 siparişten sonra 429 GEN_012 ve Retry-After alır; okuma uçları sınırlanmaz (09 §5)")
+    void givenTenOrdersPlaced_whenPlaceEleventh_thenTooManyRequestsAndReadsStillAllowed() throws Exception {
+        // Given
+        final PlaceOrderRequest request = new PlaceOrderRequestBuilder()
+                .withLine(OrderValidTestData.Product.ID, 1)
+                .build();
+
+        final MvcResult first = orderflowMockMvc
+                .perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, request))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted())
+                .andReturn();
+
+        for (int i = 1; i < 10; i++) {
+            orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, request))
+                    .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted());
+        }
+
+        // When / Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, request), CommonErrorCode.TOO_MANY_REQUESTS)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isTooManyRequests())
+                .andExpect(MockMvcResultMatchers.header().string(HttpHeaders.RETRY_AFTER, matchesPattern("[1-6]")));
+
+        final String orderId = JsonPath.read(first.getResponse().getContentAsString(), "$.orderId");
+
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.get(BASE_PATH + "/" + orderId, USER_ID))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isOk());
+
+        // Verify
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM orders", Integer.class)).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("Flash sale kapısı: 3'lük satışta 2 + 1 geçer, Redis boşalsa da kapı siparişlerden kurulur, sonraki 422 ORD_024 (09 §6)")
+    void givenFlashSaleOfThree_whenOrdersAcrossRedisFlush_thenGateRebuiltAndFourthRejected() throws Exception {
+        // Given
+        final Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        final ProductSnapshot flashProduct = new ProductSnapshotBuilder()
+                .withValidValues()
+                .withRandomProduct()
+                .withFlashSale(new FlashSale(new Quantity(3), now.minusSeconds(60), now.plus(Duration.ofHours(1))))
+                .build();
+        productSnapshotSavePort.create(flashProduct);
+
+        final PlaceOrderRequest two = new PlaceOrderRequestBuilder()
+                .withLine(flashProduct.getId().value(), 2)
+                .build();
+        final PlaceOrderRequest one = new PlaceOrderRequestBuilder()
+                .withLine(flashProduct.getId().value(), 1)
+                .build();
+
+        // When
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, two))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted());
+
+        flushRedis();
+
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, one))
+                .andExpect(OrderflowMockResultMatchersBuilders.status().isAccepted());
+
+        // Then
+        orderflowMockMvc.perform(OrderflowMockMvcRequestBuilders.post(BASE_PATH, USER_ID, one), OrderErrorCode.FLASH_SALE_SOLD_OUT)
+                .andExpect(OrderflowMockResultMatchersBuilders.status().is(422));
+
+        // Verify
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM orders", Integer.class)).isEqualTo(2);
     }
 
     @Test

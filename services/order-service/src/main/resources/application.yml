@@ -12,6 +12,11 @@ spring:
   # observation) shared-kafka'dan varsayılan olarak gelir (KafkaDefaultsEnvironmentPostProcessor); burada ezilebilir.
   kafka:
     bootstrap-servers: localhost:9092,localhost:9094,localhost:9096
+  # Timeout'lar (komut 200 ms, bağlantı 1 sn) shared-redis'ten varsayılan olarak gelir (09 §2).
+  data:
+    redis:
+      host: localhost
+      port: 6379
 
 server:
   port: 8081
@@ -38,6 +43,11 @@ orderflow:
       partitions: 3
       replication-factor: 3
       min-insync-replicas: 2
+  # Müşteri başına sipariş verme sınırı (09 §5): 10 ani istek, sonra dakikada 10 (6 sn'de bir jeton).
+  rate-limit:
+    enabled: true
+    capacity: 10
+    refill-period: 1m
 
 logging:
   level:

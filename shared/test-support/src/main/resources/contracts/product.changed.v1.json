@@ -17,6 +17,11 @@
       "amount": "279.90",
       "currency": "TRY"
     },
-    "productVersion": 3
+    "productVersion": 3,
+    "flashSale": {
+      "quantity": 100,
+      "startsAt": "2026-11-27T09:00:00Z",
+      "endsAt": "2026-11-27T12:00:00Z"
+    }
   }
 }

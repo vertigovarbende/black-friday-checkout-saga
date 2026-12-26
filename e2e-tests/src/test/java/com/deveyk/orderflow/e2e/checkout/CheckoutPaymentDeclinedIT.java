@@ -1,6 +1,9 @@
 package com.deveyk.orderflow.e2e.checkout;
 
 import com.deveyk.orderflow.e2e.OrderflowEndToEndTest;
+import com.deveyk.orderflow.e2e.support.E2eContract.CancellationReason;
+import com.deveyk.orderflow.e2e.support.E2eContract.NotificationType;
+import com.deveyk.orderflow.e2e.support.E2eContract.OrderStatus;
 import com.deveyk.orderflow.e2e.support.E2eTestData;
 import com.deveyk.orderflow.e2e.support.response.NotificationResponse;
 import com.deveyk.orderflow.e2e.support.response.OrderResponse;
@@ -21,9 +24,8 @@ class CheckoutPaymentDeclinedIT extends OrderflowEndToEndTest {
         // Given
         final UUID customerId = E2eTestData.LowBalanceCustomer.ID;
         final UUID productId = E2eTestData.Headphones.ID;
-        final ProductResponse productBefore = API.getProduct(productId);
+        final ProductResponse productBefore = getProductWithStock(productId);
         final WalletResponse walletBefore = API.getWallet(customerId);
-        assertThat(productBefore.available()).as("seed stock is used up; reset the volumes with down -v").isPositive();
         assertThat(walletBefore.available().value()).isLessThan(E2eTestData.Headphones.UNIT_PRICE);
 
         // When
@@ -31,19 +33,14 @@ class CheckoutPaymentDeclinedIT extends OrderflowEndToEndTest {
 
         // Then
         final OrderResponse order = awaitFinalOrder(customerId, orderId);
-        assertThat(order.status()).isEqualTo("CANCELLED");
-        assertThat(order.cancellationReason()).isEqualTo("PAYMENT_DECLINED");
+        assertThat(order.status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.cancellationReason()).isEqualTo(CancellationReason.PAYMENT_DECLINED);
 
         // C2 siparişin iptalinden (C1) önce: stok T2'deki haline dönmüş olmalı.
-        final ProductResponse productAfter = API.getProduct(productId);
-        assertThat(productAfter.onHand()).isEqualTo(productBefore.onHand());
-        assertThat(productAfter.reserved()).isEqualTo(productBefore.reserved());
+        assertStockUnchanged(productBefore);
+        assertWalletUnchanged(walletBefore);
 
-        final WalletResponse walletAfter = API.getWallet(customerId);
-        assertThat(walletAfter.balance().value()).isEqualByComparingTo(walletBefore.balance().value());
-        assertThat(walletAfter.held().value()).isEqualByComparingTo(walletBefore.held().value());
-
-        final NotificationResponse notification = awaitNotification(customerId, orderId, "ORDER_CANCELLED");
-        assertThat(notification.cancellationReason()).isEqualTo("PAYMENT_DECLINED");
+        final NotificationResponse notification = awaitNotification(customerId, orderId, NotificationType.ORDER_CANCELLED);
+        assertThat(notification.cancellationReason()).isEqualTo(CancellationReason.PAYMENT_DECLINED);
     }
 }

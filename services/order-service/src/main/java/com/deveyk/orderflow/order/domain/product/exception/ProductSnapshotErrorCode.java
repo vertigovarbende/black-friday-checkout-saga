@@ -39,6 +39,16 @@ public enum ProductSnapshotErrorCode implements ErrorCode {
             "ORD_206",
             "PRODUCT_VERSION_NEGATIVE",
             "Product version cannot be negative: {0}"
+    ),
+    FLASH_SALE_QUANTITY_INVALID(
+            "ORD_207",
+            "FLASH_SALE_QUANTITY_INVALID",
+            "Flash sale quantity must be at least 1: {0}"
+    ),
+    FLASH_SALE_PERIOD_INVALID(
+            "ORD_208",
+            "FLASH_SALE_PERIOD_INVALID",
+            "Flash sale must end after it starts: {0} - {1}"
     );
 
     private final String code;

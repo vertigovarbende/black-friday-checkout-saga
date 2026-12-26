@@ -29,7 +29,7 @@ public class ApplyProductChangeUseCaseHandler implements UseCaseHandler<ProductS
 
         if (existing.isEmpty()) {
 
-            final ProductSnapshot created = ProductSnapshot.create(useCase.productId(), useCase.name(), useCase.unitPrice(), useCase.productVersion());
+            final ProductSnapshot created = ProductSnapshot.create(useCase.productId(), useCase.name(), useCase.unitPrice(), useCase.flashSale(), useCase.productVersion());
             productSnapshotSavePort.create(created);
             log.info("Product snapshot created productId={} productVersion={}", created.getId().value(), created.getProductVersion());
             return created;
@@ -38,7 +38,7 @@ public class ApplyProductChangeUseCaseHandler implements UseCaseHandler<ProductS
 
         final ProductSnapshot product = existing.get();
 
-        if (!product.applyChange(useCase.name(), useCase.unitPrice(), useCase.productVersion())) {
+        if (!product.applyChange(useCase.name(), useCase.unitPrice(), useCase.flashSale(), useCase.productVersion())) {
 
             log.info("Stale product change skipped productId={} productVersion={} currentProductVersion={}", product.getId().value(), useCase.productVersion(), product.getProductVersion());
             return product;

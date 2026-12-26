@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>orderflow · live feed</title>
+    <style>
+        :root {
+            --bg: #f8fafc; --card: #ffffff; --head: #f1f5f9; --text: #0f172a; --muted: #64748b; --line: #e2e8f0;
+            --created: #1d4ed8; --created-bg: #eff6ff;
+            --captured: #047857; --captured-bg: #ecfdf5;
+            --completed: #6d28d9; --completed-bg: #f5f3ff;
+            --cancelled: #b91c1c; --cancelled-bg: #fef2f2;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+        main { max-width: 1080px; margin: 0 auto; padding: 28px 16px 48px; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+        h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+        h1 small { font-weight: 400; color: var(--muted); }
+        .status { font-size: 12px; padding: 4px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+        .status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--muted); vertical-align: 1px; }
+        .status.live { color: var(--captured); border-color: #a7f3d0; background: var(--captured-bg); }
+        .status.live::before { background: var(--captured); }
+        .status.down { color: var(--cancelled); border-color: #fecaca; background: var(--cancelled-bg); }
+        .status.down::before { background: var(--cancelled); }
+
+        .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+        .count { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+        .count b { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }
+        .count span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+        .table { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+        table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+        th { position: sticky; top: 0; background: var(--head); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+        td { padding: 9px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+        tbody tr:first-child td { border-top: none; }
+        tbody tr:hover td { background: #f8fafc; }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .time, .stream { color: var(--muted); font-variant-numeric: tabular-nums; }
+        .stream { font-size: 12px; }
+        .order { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+        .none { color: #cbd5e1; }
+        .badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; padding: 2px 8px; border-radius: 6px; }
+        .reason { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 6px; color: var(--cancelled); background: var(--cancelled-bg); }
+
+        .ORDER_CREATED { --accent: var(--created); color: var(--created); background: var(--created-bg); }
+        .PAYMENT_CAPTURED { --accent: var(--captured); color: var(--captured); background: var(--captured-bg); }
+        .ORDER_COMPLETED { --accent: var(--completed); color: var(--completed); background: var(--completed-bg); }
+        .ORDER_CANCELLED { --accent: var(--cancelled); color: var(--cancelled); background: var(--cancelled-bg); }
+        .count.ORDER_CREATED, .count.PAYMENT_CAPTURED, .count.ORDER_COMPLETED, .count.ORDER_CANCELLED { background: var(--card); }
+
+        .empty td { padding: 28px 14px; color: var(--muted); text-align: center; }
+        footer { margin-top: 12px; font-size: 12px; color: var(--muted); }
+        @media (max-width: 640px) { .counts { grid-template-columns: repeat(2, 1fr); } }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>orderflow <small>· live feed</small></h1>
+        <span id="status" class="status">connecting</span>
+    </header>
+
+    <section class="counts" id="counts"></section>
+
+    <div class="table">
+        <table>
+            <thead>
+            <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>Order</th>
+                <th class="num">Amount</th>
+                <th>Reason</th>
+                <th>Stream id</th>
+            </tr>
+            </thead>
+            <tbody id="events">
+            <tr class="empty"><td colspan="6">Waiting for events…</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <footer>Last event id: <span id="last-id">—</span> · reconnects resume with Last-Event-ID</footer>
+</main>
+
+<script>
+    const TYPES = ["ORDER_CREATED", "PAYMENT_CAPTURED", "ORDER_COMPLETED", "ORDER_CANCELLED"];
+    const LABELS = { ORDER_CREATED: "created", PAYMENT_CAPTURED: "paid", ORDER_COMPLETED: "completed", ORDER_CANCELLED: "cancelled" };
+    const MAX_ROWS = 200;
+
+    const rows = document.getElementById("events");
+    const status = document.getElementById("status");
+    const lastId = document.getElementById("last-id");
+    const counts = {};
+    const seen = new Set();
+
+    for (const type of TYPES) {
+        const box = document.createElement("div");
+        box.className = "count " + type;
+        const value = document.createElement("b");
+        value.textContent = "0";
+        const label = document.createElement("span");
+        label.textContent = LABELS[type];
+        box.append(value, label);
+        document.getElementById("counts").append(box);
+        counts[type] = value;
+    }
+
+    function cell(className, content) {
+        const td = document.createElement("td");
+        td.className = className;
+        if (content instanceof Node) {
+            td.append(content);
+            return td;
+        }
+        if (!content) {
+            td.classList.add("none");
+            td.textContent = "—";
+            return td;
+        }
+        td.textContent = content;
+        return td;
+    }
+
+    function tag(className, text) {
+        const span = document.createElement("span");
+        span.className = className;
+        span.textContent = text;
+        return span;
+    }
+
+    function amount(event) {
+        if (!event.amount) {
+            return "";
+        }
+        return event.amount + " " + event.currency;
+    }
+
+    function show(event) {
+        // Aynı olay bir yeniden bağlanmada iki kez gelebilir (replikalar arası sıra yok).
+        if (seen.has(event.id)) {
+            return;
+        }
+        seen.add(event.id);
+
+        if (rows.firstElementChild && rows.firstElementChild.classList.contains("empty")) {
+            rows.firstElementChild.remove();
+        }
+
+        // UUIDv7'nin başı zamandır: kısaltılırsa aynı dakikadaki siparişler aynı görünür, id tam yazılır.
+        const row = document.createElement("tr");
+        row.append(
+            cell("time", new Date(event.occurredAt).toLocaleTimeString()),
+            cell("", tag("badge " + event.type, event.type)),
+            cell("order", event.orderId),
+            cell("num", amount(event)),
+            cell("", event.reason ? tag("reason", event.reason) : ""),
+            cell("stream", event.id)
+        );
+        rows.prepend(row);
+
+        while (rows.children.length > MAX_ROWS) {
+            rows.lastElementChild.remove();
+        }
+
+        if (counts[event.type]) {
+            counts[event.type].textContent = String(Number(counts[event.type].textContent) + 1);
+        }
+        lastId.textContent = event.id;
+    }
+
+    const source = new EventSource("/api/v1/feed");
+    source.onopen = () => { status.textContent = "live"; status.className = "status live"; };
+    source.onerror = () => { status.textContent = "reconnecting"; status.className = "status down"; };
+    source.onmessage = (message) => show(JSON.parse(message.data));
+</script>
+</body>
+</html>

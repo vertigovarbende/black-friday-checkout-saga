@@ -4,6 +4,7 @@ import com.deveyk.orderflow.product.application.product.port.ProductReadPort;
 import com.deveyk.orderflow.product.application.product.port.ProductSavePort;
 import com.deveyk.orderflow.product.domain.common.model.ProductId;
 import com.deveyk.orderflow.product.domain.product.exception.ProductNotFoundException;
+import com.deveyk.orderflow.product.domain.product.model.FlashSale;
 import com.deveyk.orderflow.product.domain.product.model.Product;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -58,5 +59,12 @@ class ProductAdapter implements ProductReadPort, ProductSavePort {
 
         entity.applyState(product.getName(), product.getUnitPrice().amount(), product.getUnitPrice().currency().getCurrencyCode(),
                 product.getOnHand().value(), product.getReserved().value(), product.getCatalogVersion());
+
+        final FlashSale flashSale = product.getFlashSale();
+        if (flashSale == null) {
+            entity.applyFlashSale(null, null, null);
+            return;
+        }
+        entity.applyFlashSale(flashSale.quantity().value(), flashSale.startsAt(), flashSale.endsAt());
     }
 }

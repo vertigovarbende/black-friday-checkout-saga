@@ -49,3 +49,16 @@ scrape_configs:
       - targets: ["host.docker.internal:8085"]
         labels:
           run: ide
+  - job_name: feed-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["feed-service:8086"]
+        labels:
+          run: compose
+      - targets: ["host.docker.internal:8086"]
+        labels:
+          run: ide
+  # Redis'in kendisi: redis_exporter (compose'da observability profili).
+  - job_name: redis
+    static_configs:
+      - targets: ["redis-exporter:9121"]

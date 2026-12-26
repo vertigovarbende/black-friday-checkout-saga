@@ -1,0 +1,19 @@
+spring:
+  kafka:
+    bootstrap-servers: kafka-1:29092,kafka-2:29092,kafka-3:29092
+  data:
+    redis:
+      host: redis
+
+# JSON log: stdout → Alloy → Loki (08 §3).
+logging:
+  structured:
+    format:
+      console: logstash
+
+management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://tempo:4318/v1/traces

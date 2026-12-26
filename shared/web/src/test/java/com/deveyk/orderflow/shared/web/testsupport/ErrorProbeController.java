@@ -1,6 +1,7 @@
 package com.deveyk.orderflow.shared.web.testsupport;
 
 import com.deveyk.orderflow.shared.domain.exception.DomainValidationException;
+import com.deveyk.orderflow.shared.web.error.TooManyRequestsException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.UUID;
 
 @RestController
@@ -113,6 +115,12 @@ public class ErrorProbeController {
     @GetMapping("/resource-failure")
     public void resourceFailure() {
         throw new DataAccessResourceFailureException("connection refused");
+    }
+
+    // 5,2 sn beklemesi Retry-After'da yukarı yuvarlanır: 6
+    @GetMapping("/too-many-requests")
+    public void tooManyRequests() {
+        throw new TooManyRequestsException(Duration.ofMillis(5_200));
     }
 
     @GetMapping("/unexpected")

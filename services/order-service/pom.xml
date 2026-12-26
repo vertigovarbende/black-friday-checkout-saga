@@ -94,6 +94,19 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
+        <!-- Rate limit (09 §5): Redis'te token bucket, Redis yokken yerel Bucket4j kovası; Caffeine müşteri sayısını sınırlar -->
+        <dependency>
+            <groupId>com.deveyk.orderflow</groupId>
+            <artifactId>shared-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
         <!-- Sadece derleme zamanı; jar'a girmez -->
         <dependency>
             <groupId>org.projectlombok</groupId>
