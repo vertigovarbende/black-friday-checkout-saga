@@ -50,12 +50,22 @@ public final class E2eTestData {
         }
     }
 
-    // Flash sale testinin ürünü; başka test kullanmaz (satış sürerken siparişleri kapıya takılırdı).
+    // Sayılan flash sale testlerinin ürünü (FlashSaleGateIT, RedisRestartIT); başka test kullanmaz (satış sürerken
+    // siparişleri kapıya takılırdı).
     public static final class Keyboard {
 
         public static final UUID ID = UUID.fromString("0198a1b2-0000-7000-8000-000000001003");
 
         private Keyboard() {
+        }
+    }
+
+    // Chaos'ta Redis donukken kapılı ürün (RedisDownIT); başka test kullanmaz.
+    public static final class SmartTv {
+
+        public static final UUID ID = UUID.fromString("0198a1b2-0000-7000-8000-000000001002");
+
+        private SmartTv() {
         }
     }
 
@@ -84,6 +94,17 @@ public final class E2eTestData {
         public static final UUID ID = UUID.fromString("0198a1b2-0000-7000-8000-000000009999");
 
         private UnknownProduct() {
+        }
+    }
+
+    // order-service: orderflow.rate-limit.capacity (10) ve refill-period (1 dk: 6 sn'de bir jeton). Redis yokken yerel kova
+    // aynı ayarla çalışır.
+    public static final class RateLimit {
+
+        public static final int CAPACITY = 10;
+        public static final int SECONDS_PER_TOKEN = 6;
+
+        private RateLimit() {
         }
     }
 

@@ -1,10 +1,15 @@
 package com.deveyk.orderflow.e2e;
 
+import com.deveyk.orderflow.e2e.support.DockerControl;
 import com.deveyk.orderflow.e2e.support.E2eContract;
+import com.deveyk.orderflow.e2e.support.E2eService;
 import com.deveyk.orderflow.e2e.support.E2eTestData;
+import com.deveyk.orderflow.e2e.support.FeedEventStream;
 import com.deveyk.orderflow.e2e.support.KafkaConnectControl;
 import com.deveyk.orderflow.e2e.support.OrderflowApi;
+import com.deveyk.orderflow.e2e.support.PlaceOrderOutcome;
 import com.deveyk.orderflow.e2e.support.response.CheckoutSagaResponse;
+import com.deveyk.orderflow.e2e.support.response.FlashSaleResponse;
 import com.deveyk.orderflow.e2e.support.response.NotificationResponse;
 import com.deveyk.orderflow.e2e.support.response.OrderResponse;
 import com.deveyk.orderflow.e2e.support.response.ProductResponse;
@@ -15,6 +20,9 @@ import org.junit.jupiter.api.BeforeAll;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -26,16 +34,14 @@ public abstract class OrderflowEndToEndTest {
     private static final Duration POLL_INTERVAL = Duration.ofMillis(500);
 
     protected static final Duration TIMEOUT = Duration.ofSeconds(60);
-    protected static final KafkaConnectControl CONNECT = new KafkaConnectControl(url("connect", 8083));
+    protected static final Duration FLASH_SALE_DURATION = Duration.ofMinutes(2);
 
-    protected static final OrderflowApi API = new OrderflowApi(
-            url("order-service", 8081),
-            url("product-service", 8082),
-            url("payment-service", 8084),
-            url("orchestrator-service", 8087),
-            url("notification-service", 8085),
-            url("feed-service", 8086)
-    );
+    protected static final KafkaConnectControl CONNECT = new KafkaConnectControl(url("connect", 8083));
+    protected static final DockerControl DOCKER = new DockerControl(System.getProperty("orderflow.e2e.redis-container", "orderflow-redis-1"));
+
+    protected static final OrderflowApi API = new OrderflowApi();
+
+    protected static final Predicate<PlaceOrderOutcome> ACCEPTED_OR_SOLD_OUT = outcome -> outcome.isAccepted() || outcome.isRejectedWith(E2eContract.ErrorCode.FLASH_SALE_SOLD_OUT);
 
     @BeforeAll
     static void requireRunningSystem() {
@@ -61,6 +67,11 @@ public abstract class OrderflowEndToEndTest {
         final ProductResponse product = API.getProduct(productId);
         assertThat(product.available()).as("seed stock of product %s is used up; reset the volumes with down -v", productId).isPositive();
         return product;
+    }
+
+    // Yeni müşteri: rate limit kovası dolu, cüzdanı yok (sipariş iptal edilir, stok bırakılır).
+    protected static PlaceOrderOutcome tryPlaceOrderAsNewCustomer(final UUID productId, final String scenario) {
+        return API.tryPlaceOrder(E2eTestData.NewCustomer.next(), correlationId(scenario), productId, 1);
     }
 
     // Saga bitene kadar sipariş PENDING kalır (semantic lock).
@@ -89,6 +100,51 @@ public abstract class OrderflowEndToEndTest {
                 wallet -> wallet.held().value().compareTo(before.held().value().add(amount)) == 0);
     }
 
+    protected static void awaitFeedTypes(final FeedEventStream feed, final UUID orderId, final String... types) {
+        await("feed events %s of order %s".formatted(List.of(types), orderId))
+                .until(() -> feed.typesOf(orderId), received -> received.containsAll(List.of(types)));
+    }
+
+    // shared-redis'in devresi kapandı: servis Redis'e yeniden gidiyor. Devre servisin bir sonraki Redis çağrısında kapanır.
+    protected static void awaitRedisCircuitClosed(final E2eService service) {
+        await("Redis circuit of %s closed".formatted(service.serviceName())).until(() -> API.redisCircuit(service) == 0);
+    }
+
+    // Önceki koşunun satışı sürüyorsa yeni satışın sayımı onun kapısına karışır.
+    protected static void awaitNoRunningFlashSale(final UUID productId) {
+        await("previous flash sale of product %s ended".formatted(productId), FLASH_SALE_DURATION.plusSeconds(10))
+                .until(() -> isOver(API.getProduct(productId).flashSale()));
+    }
+
+    protected static void startFlashSale(final UUID productId, final int quantity) {
+        API.startFlashSale(productId, quantity, Instant.now().plus(FLASH_SALE_DURATION));
+    }
+
+    protected static void startSoldOutFlashSale(final UUID productId) {
+        startFlashSale(productId, 1);
+        placeFlashSaleOrdersUntil(productId, "flash-sale-warm-up", ACCEPTED_OR_SOLD_OUT,
+                placed -> placed.getLast().isRejectedWith(E2eContract.ErrorCode.FLASH_SALE_SOLD_OUT));
+    }
+
+    // Her sipariş yeni müşteriden; beklenmeyen bir sonuç (ör. ORD_023: kopyada ürün yok) testi hemen düşürür.
+    protected static List<PlaceOrderOutcome> placeFlashSaleOrdersUntil(final UUID productId,
+                                                                         final String scenario,
+                                                                         final Predicate<PlaceOrderOutcome> expected,
+                                                                         final Predicate<List<PlaceOrderOutcome>> done) {
+
+        final List<PlaceOrderOutcome> outcomes = new ArrayList<>();
+
+        await("orders for flash sale of product %s (%s)".formatted(productId, scenario)).until(() -> {
+            final PlaceOrderOutcome outcome = tryPlaceOrderAsNewCustomer(productId, scenario);
+            assertThat(expected.test(outcome)).as("unexpected outcome %s", outcome).isTrue();
+
+            outcomes.add(outcome);
+            return done.test(outcomes);
+        });
+
+        return outcomes;
+    }
+
     // Telafi stoğu geri aldı ya da stoğa hiç dokunulmadı.
     protected static void assertStockUnchanged(final ProductResponse before) {
         final ProductResponse after = API.getProduct(before.productId());
@@ -108,6 +164,10 @@ public abstract class OrderflowEndToEndTest {
         final WalletResponse after = API.getWallet(before.customerId());
         assertThat(after.balance().value()).as("balance of customer %s", before.customerId()).isEqualByComparingTo(before.balance().value().subtract(amount));
         assertThat(after.held().value()).as("held of customer %s", before.customerId()).isEqualByComparingTo(before.held().value());
+    }
+
+    private static boolean isOver(final FlashSaleResponse sale) {
+        return sale == null || sale.endsAt().isBefore(Instant.now());
     }
 
     private static String url(final String name, final int defaultPort) {

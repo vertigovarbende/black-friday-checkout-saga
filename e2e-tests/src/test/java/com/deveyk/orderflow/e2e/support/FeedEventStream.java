@@ -22,6 +22,7 @@ public final class FeedEventStream implements AutoCloseable {
 
     private static final String PATH = "/api/v1/feed";
     private static final String CONNECTED = "connected";
+    private static final String HEARTBEAT = "heartbeat";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -85,6 +86,13 @@ public final class FeedEventStream implements AutoCloseable {
     public String lastEventId() {
         final List<FeedEventResponse> received = events();
         return received.isEmpty() ? null : received.getLast().id();
+    }
+
+    // Bağlantı boştayken feed-service'in gönderdiği yorum (orderflow.feed.sse.heartbeat).
+    public long heartbeats() {
+        return comments().stream()
+                .filter(HEARTBEAT::equals)
+                .count();
     }
 
     public List<String> comments() {

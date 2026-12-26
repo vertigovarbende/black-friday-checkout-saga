@@ -31,7 +31,7 @@ class LiveFeedIT extends OrderflowEndToEndTest {
             final UUID orderId = API.placeOrder(customerId, correlationId("live-feed"), E2eTestData.UsbCable.ID, 1);
 
             // Then
-            awaitTypes(feed, orderId, FeedEventType.ORDER_CREATED, FeedEventType.PAYMENT_CAPTURED, FeedEventType.ORDER_COMPLETED);
+            awaitFeedTypes(feed, orderId, FeedEventType.ORDER_CREATED, FeedEventType.PAYMENT_CAPTURED, FeedEventType.ORDER_COMPLETED);
 
             final List<FeedEventResponse> events = feed.eventsOf(orderId);
             assertThat(events).extracting(FeedEventResponse::id).allMatch(id -> id.matches(STREAM_ID));
@@ -58,26 +58,21 @@ class LiveFeedIT extends OrderflowEndToEndTest {
 
             try (FeedEventStream panel = API.openFeed()) {
                 seenOrderId = API.placeOrder(E2eTestData.NewCustomer.next(), correlationId("feed-replay-seen"), E2eTestData.UsbCable.ID, 1);
-                awaitTypes(panel, seenOrderId, FeedEventType.ORDER_CREATED, FeedEventType.ORDER_CANCELLED);
+                awaitFeedTypes(panel, seenOrderId, FeedEventType.ORDER_CREATED, FeedEventType.ORDER_CANCELLED);
                 lastEventId = panel.lastEventId();
             }
 
             // Panel kopuk; tanık bağlantı olayların yayınlandığını gösterir, sonradan gelmeleri canlı olamaz.
             final UUID missedOrderId = API.placeOrder(E2eTestData.NewCustomer.next(), correlationId("feed-replay-missed"), E2eTestData.UsbCable.ID, 1);
-            awaitTypes(witness, missedOrderId, FeedEventType.ORDER_CREATED, FeedEventType.ORDER_CANCELLED);
+            awaitFeedTypes(witness, missedOrderId, FeedEventType.ORDER_CREATED, FeedEventType.ORDER_CANCELLED);
 
             // When
             try (FeedEventStream reconnected = API.openFeed(lastEventId)) {
 
                 // Then
-                awaitTypes(reconnected, missedOrderId, FeedEventType.ORDER_CREATED, FeedEventType.ORDER_CANCELLED);
+                awaitFeedTypes(reconnected, missedOrderId, FeedEventType.ORDER_CREATED, FeedEventType.ORDER_CANCELLED);
                 assertThat(reconnected.eventsOf(seenOrderId)).isEmpty();
             }
         }
-    }
-
-    private static void awaitTypes(final FeedEventStream feed, final UUID orderId, final String... types) {
-        await("feed events %s of order %s".formatted(List.of(types), orderId))
-                .until(() -> feed.typesOf(orderId), received -> received.containsAll(List.of(types)));
     }
 }
