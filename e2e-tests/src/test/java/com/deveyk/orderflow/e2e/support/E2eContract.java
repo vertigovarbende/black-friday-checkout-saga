@@ -71,12 +71,22 @@ public final class E2eContract {
         }
     }
 
+    // feed-service'in Pub/Sub kanalı (orderflow.feed.live.channel): her replika abone.
+    public static final class FeedChannel {
+
+        public static final String LIVE = "orderflow:feed:live";
+
+        private FeedChannel() {
+        }
+    }
+
     // Hata gövdesinin kodu (06).
     public static final class ErrorCode {
 
         public static final String TOO_MANY_REQUESTS = "GEN_012";
         public static final String PRODUCT_NOT_AVAILABLE = "ORD_023";
         public static final String FLASH_SALE_SOLD_OUT = "ORD_024";
+        public static final String REDIS_UNAVAILABLE = "RDS_001";
 
         private ErrorCode() {
         }

@@ -15,9 +15,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class OrderRateLimitIT extends OrderflowEndToEndTest {
 
-    private static final int CAPACITY = 10;
-    private static final int SECONDS_PER_TOKEN = 6;
-
     private static final String PASSED_LIMIT = ErrorCode.PRODUCT_NOT_AVAILABLE;
 
     @Test
@@ -28,7 +25,7 @@ class OrderRateLimitIT extends OrderflowEndToEndTest {
         final String correlationId = correlationId("rate-limit");
 
         // When
-        final List<PlaceOrderOutcome> passed = IntStream.range(0, CAPACITY)
+        final List<PlaceOrderOutcome> passed = IntStream.range(0, E2eTestData.RateLimit.CAPACITY)
                 .mapToObj(ignored -> API.tryPlaceOrder(customerId, correlationId, E2eTestData.UnknownProduct.ID, 1))
                 .toList();
 
@@ -39,7 +36,7 @@ class OrderRateLimitIT extends OrderflowEndToEndTest {
 
         assertThat(limited.status()).isEqualTo(429);
         assertThat(limited.errorCode()).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
-        assertThat(Integer.parseInt(limited.retryAfter())).isBetween(1, SECONDS_PER_TOKEN);
+        assertThat(Integer.parseInt(limited.retryAfter())).isBetween(1, E2eTestData.RateLimit.SECONDS_PER_TOKEN);
 
         // Kova müşteri başına.
         final PlaceOrderOutcome otherCustomer = API.tryPlaceOrder(E2eTestData.NewCustomer.next(), correlationId, E2eTestData.UnknownProduct.ID, 1);
