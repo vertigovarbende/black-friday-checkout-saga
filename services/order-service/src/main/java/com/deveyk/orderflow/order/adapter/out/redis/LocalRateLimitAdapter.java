@@ -15,9 +15,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
-// Redis yokken RedisRateLimitAdapter'ın yedeği; bean değil, onun içinde kurulur. Instance'ın belleğinde Bucket4j:
-// greedy refill, jetonlar Redis'teki script gibi sürekli dolar.
-// Caffeine müşteri sayısını sınırlar; refillPeriod boyunca istek atmayan müşterinin kovası zaten dolu olurdu, silinir.
 final class LocalRateLimitAdapter implements RateLimitPort {
 
     static final long MAXIMUM_CUSTOMERS = 100_000;
@@ -32,7 +29,9 @@ final class LocalRateLimitAdapter implements RateLimitPort {
                 .capacity(properties.capacity())
                 .refillGreedy(properties.capacity(), properties.refillPeriod())
                 .build();
+
         this.timeMeter = new ClockTimeMeter(clock);
+
         this.buckets = Caffeine.newBuilder()
                 .maximumSize(MAXIMUM_CUSTOMERS)
                 .expireAfterAccess(properties.refillPeriod())
@@ -42,12 +41,14 @@ final class LocalRateLimitAdapter implements RateLimitPort {
 
     @Override
     public RateLimitDecision tryAcquire(final CustomerId customerId) {
-        final Bucket bucket = buckets.get(customerId, ignored -> newBucket());
 
+        final Bucket bucket = buckets.get(customerId, ignored -> newBucket());
         final ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
+
         if (probe.isConsumed()) {
             return RateLimitDecision.allow();
         }
+
         return RateLimitDecision.deny(Duration.ofNanos(probe.getNanosToWaitForRefill()));
     }
 
@@ -58,7 +59,6 @@ final class LocalRateLimitAdapter implements RateLimitPort {
                 .build();
     }
 
-    // Bucket4j'nin saati uygulamanın Clock bean'inden: testte zaman ileri sarılabilsin.
     private record ClockTimeMeter(Clock clock) implements TimeMeter {
 
         @Override
@@ -72,4 +72,5 @@ final class LocalRateLimitAdapter implements RateLimitPort {
             return true;
         }
     }
+
 }

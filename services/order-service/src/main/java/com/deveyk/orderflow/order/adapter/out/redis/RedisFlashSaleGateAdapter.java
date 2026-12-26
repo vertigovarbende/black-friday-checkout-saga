@@ -16,9 +16,6 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-// Kapı Redis'te bir sayaç: key'de ürün ve satışın başlangıcı, ömrü satışın sonuna kadar. Fail-closed (callOrThrow):
-// Redis yoksa RedisUnavailableException → 503. Timeout alan bir take Redis'te sonradan çalışmış olabilir (deney 8.2),
-// Lettuce yeniden bağlanınca da tekrar gönderebilir (deney 7.6): ikisi de kapıyı eksik sayar, fazla satış olmaz.
 @Component
 @RequiredArgsConstructor
 class RedisFlashSaleGateAdapter implements FlashSaleGatePort {

@@ -1,9 +1,8 @@
 package com.deveyk.orderflow.feed.application.feed.port;
 
-import com.deveyk.orderflow.feed.domain.feed.model.FeedEntryId;
-import com.deveyk.orderflow.feed.domain.feed.model.FeedEvent;
+import com.deveyk.orderflow.feed.application.feed.model.FeedEntry;
 
 public interface FeedBroadcastPort {
 
-    void publish(FeedEntryId entryId, FeedEvent event);
+    void publish(FeedEntry entry);
 }

@@ -1,27 +1,22 @@
 package com.deveyk.orderflow.feed.adapter.in.scheduling;
 
-import com.deveyk.orderflow.feed.config.FeedLiveProperties;
-import com.deveyk.orderflow.feed.config.FeedStreamProperties;
+import com.deveyk.orderflow.feed.application.feed.model.FeedEntry;
+import com.deveyk.orderflow.feed.application.feed.port.FeedLivePort;
+import com.deveyk.orderflow.feed.config.properties.FeedStreamProperties;
+import com.deveyk.orderflow.feed.domain.feed.model.FeedEventType;
 import com.deveyk.orderflow.feed.testsupport.FeedTestContainerConfiguration;
 import com.deveyk.orderflow.feed.testsupport.FeedValidTestData;
 import com.deveyk.orderflow.feed.testsupport.builder.FeedKafkaEvents;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
 import com.deveyk.orderflow.shared.messaging.contract.payment.PaymentCapturedPayload;
-import io.lettuce.core.RedisClient;
-import io.lettuce.core.pubsub.RedisPubSubAdapter;
-import io.lettuce.core.pubsub.StatefulRedisPubSubConnection;
 import org.awaitility.Awaitility;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Range;
-import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.util.List;
@@ -30,7 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Uçtan uca: Kafka → akış → döngünün bir turu → Pub/Sub kanalı. Döngü testlerde kapalı; tur elle çalıştırılır.
+// Kafka → akış → döngünün bir turu → Pub/Sub kanalı → aboneliğin listener'ı. Döngü testlerde kapalı; tur elle çalıştırılır.
 class FeedStreamConsumerIT extends FeedTestContainerConfiguration {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
@@ -39,7 +34,7 @@ class FeedStreamConsumerIT extends FeedTestContainerConfiguration {
     private FeedStreamConsumer consumer;
 
     @Autowired
-    private LettuceConnectionFactory connectionFactory;
+    private FeedLivePort feedLivePort;
 
     @Autowired
     private StringRedisTemplate redis;
@@ -47,30 +42,11 @@ class FeedStreamConsumerIT extends FeedTestContainerConfiguration {
     @Autowired
     private FeedStreamProperties streamProperties;
 
-    @Autowired
-    private FeedLiveProperties liveProperties;
-
-    @Autowired
-    private JsonMapper jsonMapper;
-
-    private final List<String> received = new CopyOnWriteArrayList<>();
-    private StatefulRedisPubSubConnection<String, String> subscription;
+    private final List<FeedEntry> received = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void subscribe() {
-        subscription = ((RedisClient) connectionFactory.getRequiredNativeClient()).connectPubSub();
-        subscription.addListener(new RedisPubSubAdapter<>() {
-            @Override
-            public void message(final String channel, final String message) {
-                received.add(message);
-            }
-        });
-        subscription.sync().subscribe(liveProperties.channel());
-    }
-
-    @AfterEach
-    void unsubscribe() {
-        subscription.close();
+        feedLivePort.subscribe(received::add);
     }
 
     @Test
@@ -91,16 +67,16 @@ class FeedStreamConsumerIT extends FeedTestContainerConfiguration {
                     return !received.isEmpty();
                 });
 
-        final JsonNode message = jsonMapper.readTree(received.getFirst());
+        final FeedEntry entry = received.getFirst();
         final String entryId = redis.opsForStream().range(streamProperties.key(), Range.unbounded())
                 .getFirst()
                 .getId()
                 .getValue();
 
-        assertThat(message.get("id").asString()).isEqualTo(entryId);
-        assertThat(message.get("eventId").asString()).isEqualTo(eventId.toString());
-        assertThat(message.get("type").asString()).isEqualTo("PAYMENT_CAPTURED");
-        assertThat(message.get("amount").asString()).isEqualTo("514.80");
+        assertThat(entry.entryId().value()).isEqualTo(entryId);
+        assertThat(entry.event().getEventId()).isEqualTo(eventId);
+        assertThat(entry.event().getType()).isEqualTo(FeedEventType.PAYMENT_CAPTURED);
+        assertThat(entry.event().getAmount()).contains(FeedValidTestData.AMOUNT);
         assertThat(redis.opsForStream().pending(streamProperties.key(), streamProperties.group()).getTotalPendingMessages()).isZero();
     }
 }

@@ -1,8 +1,8 @@
 package com.deveyk.orderflow.feed.testsupport.fake;
 
+import com.deveyk.orderflow.feed.application.feed.model.FeedEntry;
 import com.deveyk.orderflow.feed.application.feed.port.FeedBroadcastPort;
 import com.deveyk.orderflow.feed.domain.feed.model.FeedEntryId;
-import com.deveyk.orderflow.feed.domain.feed.model.FeedEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,13 +18,13 @@ public class InMemoryFeedBroadcastAdapter implements FeedBroadcastPort {
     }
 
     @Override
-    public void publish(final FeedEntryId entryId, final FeedEvent event) {
+    public void publish(final FeedEntry entry) {
         if (nextFailure != null) {
             final RuntimeException failure = nextFailure;
             nextFailure = null;
             throw failure;
         }
-        published.add(entryId);
+        published.add(entry.entryId());
     }
 
     public List<FeedEntryId> published() {

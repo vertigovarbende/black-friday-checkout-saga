@@ -236,6 +236,19 @@ services:
     ports:
       - "9090:9090"
 
+  # Redis'in kendi durumu Prometheus'a (09 §8): bellek, komut hızı ve feed'in iki akışı için uzunluk, group lag'i,
+  # bekleyen (PEL), consumer sayısı. Bunlar Redis'in durumu, replika başına değil: uygulamada gauge yok.
+  # Redis core profilinde; yoksa her scrape'te redis_up 0 olur.
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.89.0
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_EXPORTER_CHECK_SINGLE_STREAMS: orderflow:feed:events,orderflow:feed:events:dead
+    ports:
+      - "9121:9121"
+
   grafana:
     image: grafana/grafana:13.3.1
     profiles: [observability]

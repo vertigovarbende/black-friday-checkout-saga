@@ -12,10 +12,6 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.UUID;
 
-// Müşteri başına sipariş verme sınırı (09 §5). Sadece POST /api/v1/orders; okuma ve iptal uçları sınırlanmaz.
-// Filtre değil interceptor: DispatcherServlet'in içinde çalışır, ret exception olarak GlobalExceptionHandler'a gider ve
-// 429 gövdesi diğer hatalarla aynı ErrorResponse olur. X-User-Id yoksa ya da UUID değilse karışmaz: controller 400
-// döner (GEN_009 / GEN_004) ve jeton harcanmaz.
 public final class OrderRateLimitInterceptor implements HandlerInterceptor {
 
     public static final String PATH = "/api/v1/orders";

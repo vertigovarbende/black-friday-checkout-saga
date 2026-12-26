@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>orderflow · live feed</title>
+    <style>
+        :root {
+            --bg: #f6f7f9; --card: #ffffff; --text: #1d232b; --muted: #6b7380; --line: #e3e6ea;
+            --created: #2f6fde; --captured: #1e9e6a; --completed: #6a4fd8; --cancelled: #d4483b;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root { --bg: #14171c; --card: #1c2027; --text: #e6e9ee; --muted: #8b93a0; --line: #2b313a; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+        main { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+        h1 { font-size: 18px; margin: 0; font-weight: 600; }
+        .status { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+        .status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--muted); vertical-align: 1px; }
+        .status.live::before { background: var(--captured); }
+        .status.down::before { background: var(--cancelled); }
+        .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+        .count { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+        .count b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+        .count span { font-size: 12px; color: var(--muted); }
+        ol { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+        li { display: grid; grid-template-columns: 72px 150px 1fr auto; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); align-items: baseline; }
+        li:first-child { border-top: none; }
+        .time, .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+        .meta { font-size: 12px; }
+        .type { font-weight: 600; font-size: 12px; }
+        .ORDER_CREATED { color: var(--created); }
+        .PAYMENT_CAPTURED { color: var(--captured); }
+        .ORDER_COMPLETED { color: var(--completed); }
+        .ORDER_CANCELLED { color: var(--cancelled); }
+        .empty { padding: 24px 12px; color: var(--muted); text-align: center; }
+        footer { margin-top: 12px; font-size: 12px; color: var(--muted); }
+        @media (max-width: 600px) { .counts { grid-template-columns: repeat(2, 1fr); } li { grid-template-columns: 64px 1fr; } .meta { grid-column: 2; } }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>orderflow · live feed</h1>
+        <span id="status" class="status">connecting</span>
+    </header>
+
+    <section class="counts" id="counts"></section>
+
+    <ol id="events"><li class="empty">Waiting for events…</li></ol>
+
+    <footer>Last event id: <span id="last-id">—</span> · reconnects resume with Last-Event-ID</footer>
+</main>
+
+<script>
+    const TYPES = ["ORDER_CREATED", "PAYMENT_CAPTURED", "ORDER_COMPLETED", "ORDER_CANCELLED"];
+    const LABELS = { ORDER_CREATED: "created", PAYMENT_CAPTURED: "paid", ORDER_COMPLETED: "completed", ORDER_CANCELLED: "cancelled" };
+    const MAX_ROWS = 200;
+
+    const list = document.getElementById("events");
+    const status = document.getElementById("status");
+    const lastId = document.getElementById("last-id");
+    const counts = {};
+    const seen = new Set();
+
+    for (const type of TYPES) {
+        const box = document.createElement("div");
+        box.className = "count";
+        const value = document.createElement("b");
+        value.className = type;
+        value.textContent = "0";
+        const label = document.createElement("span");
+        label.textContent = LABELS[type];
+        box.append(value, label);
+        document.getElementById("counts").append(box);
+        counts[type] = value;
+    }
+
+    function cell(className, text) {
+        const span = document.createElement("span");
+        span.className = className;
+        span.textContent = text;
+        return span;
+    }
+
+    function details(event) {
+        if (event.amount) {
+            return event.amount + " " + event.currency;
+        }
+        return event.reason || "";
+    }
+
+    function show(event) {
+        // Aynı olay bir yeniden bağlanmada iki kez gelebilir (replikalar arası sıra yok).
+        if (seen.has(event.id)) {
+            return;
+        }
+        seen.add(event.id);
+
+        if (list.firstElementChild && list.firstElementChild.classList.contains("empty")) {
+            list.firstElementChild.remove();
+        }
+
+        const row = document.createElement("li");
+        row.append(
+            cell("time", new Date(event.occurredAt).toLocaleTimeString()),
+            cell("type " + event.type, event.type),
+            cell("", "order " + event.orderId.slice(0, 8) + "  " + details(event)),
+            cell("meta", event.id)
+        );
+        list.prepend(row);
+
+        while (list.children.length > MAX_ROWS) {
+            list.lastElementChild.remove();
+        }
+
+        if (counts[event.type]) {
+            counts[event.type].textContent = String(Number(counts[event.type].textContent) + 1);
+        }
+        lastId.textContent = event.id;
+    }
+
+    const source = new EventSource("/api/v1/feed");
+    source.onopen = () => { status.textContent = "live"; status.className = "status live"; };
+    source.onerror = () => { status.textContent = "reconnecting"; status.className = "status down"; };
+    source.onmessage = (message) => show(JSON.parse(message.data));
+</script>
+</body>
+</html>

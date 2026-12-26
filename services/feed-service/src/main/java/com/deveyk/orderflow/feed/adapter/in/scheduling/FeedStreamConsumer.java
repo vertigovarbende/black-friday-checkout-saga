@@ -1,9 +1,10 @@
 package com.deveyk.orderflow.feed.adapter.in.scheduling;
 
 import com.deveyk.orderflow.feed.application.feed.model.FeedDelivery;
+import com.deveyk.orderflow.feed.application.feed.model.FeedEntry;
 import com.deveyk.orderflow.feed.application.feed.port.FeedStreamConsumerPort;
 import com.deveyk.orderflow.feed.application.feed.usecase.BroadcastFeedEventUseCase;
-import com.deveyk.orderflow.feed.config.FeedConsumerProperties;
+import com.deveyk.orderflow.feed.config.properties.FeedConsumerProperties;
 import com.deveyk.orderflow.feed.domain.feed.model.FeedEntryId;
 import com.deveyk.orderflow.shared.application.UseCaseHandler;
 import com.deveyk.orderflow.shared.observability.MdcKeys;
@@ -26,8 +27,10 @@ class FeedStreamConsumer implements SmartLifecycle {
     private final UseCaseHandler<FeedEntryId, BroadcastFeedEventUseCase> broadcastFeedEventUseCaseHandler;
     private final FeedConsumerProperties properties;
 
-    private volatile boolean running;
     private Thread thread;
+    private Duration backoff;
+    private boolean unavailable;
+    private volatile boolean running;
 
     FeedStreamConsumer(final FeedStreamConsumerPort feedStreamConsumerPort,
                        final UseCaseHandler<FeedEntryId, BroadcastFeedEventUseCase> broadcastFeedEventUseCaseHandler,
@@ -47,7 +50,8 @@ class FeedStreamConsumer implements SmartLifecycle {
         }
 
         running = true;
-        thread = Thread.ofPlatform().name("feed-stream-consumer").daemon().start(this::loop);
+        backoff = properties.retryBackoff();
+        thread = Thread.ofVirtual().name("feed-stream-consumer").start(this::loop);
         log.info("Feed stream consumer started name={}", properties.name());
 
     }
@@ -56,10 +60,17 @@ class FeedStreamConsumer implements SmartLifecycle {
     public void stop() {
         running = false;
 
-        if (thread != null) {
-            thread.interrupt();
+        if (thread == null) {
+            return;
         }
 
+        thread.interrupt();
+
+        try {
+            thread.join(properties.block().plusSeconds(1));
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override
@@ -76,55 +87,85 @@ class FeedStreamConsumer implements SmartLifecycle {
     }
 
     private void loop() {
-        Duration backoff = properties.retryBackoff();
-        boolean unavailable = false;
-
         while (running) {
             try {
                 pollOnce();
-                if (unavailable) {
-                    log.info("Feed stream consumer resumed");
-                    unavailable = false;
-                }
-                backoff = properties.retryBackoff();
+                onPolled();
             } catch (final RedisUnavailableException e) {
-                if (!unavailable) {
-                    log.warn("Feed stream consumer paused, Redis unavailable: retrying with backoff");
-                    unavailable = true;
-                }
-                sleep(backoff);
-                backoff = min(backoff.multipliedBy(2), properties.maxRetryBackoff());
+                onRedisUnavailable();
             } catch (final RuntimeException e) {
-                if (running) {
-                    log.error("Feed stream poll failed", e);
-                    sleep(backoff);
-                }
+                onPollFailed(e);
             }
         }
     }
 
+    private void onPolled() {
+
+        backoff = properties.retryBackoff();
+
+        if (!unavailable) {
+            return;
+        }
+
+        unavailable = false;
+        log.info("Feed stream consumer resumed");
+    }
+
+    private void onRedisUnavailable() {
+
+        if (!unavailable) {
+            unavailable = true;
+            log.warn("Feed stream consumer paused, Redis unavailable: retrying with backoff");
+        }
+
+        sleep(backoff);
+        backoff = min(backoff.multipliedBy(2), properties.maxRetryBackoff());
+    }
+
+    private void onPollFailed(final RuntimeException e) {
+
+        if (!running) {
+            return;
+        }
+
+        log.error("Feed stream poll failed", e);
+        sleep(backoff);
+    }
+
     private void process(final FeedDelivery delivery) {
+
+        final FeedEntry entry = delivery.entry();
+
         MDC.put(MdcKeys.CONSUMER, CONSUMER);
-        MDC.put(MdcKeys.EVENT_ID, delivery.event().getEventId().toString());
-        MDC.put(MdcKeys.AGGREGATE_ID, delivery.event().getOrderId().toString());
+        MDC.put(MdcKeys.EVENT_ID, entry.event().getEventId().toString());
+        MDC.put(MdcKeys.AGGREGATE_ID, entry.event().getOrderId().toString());
 
         try {
             if (delivery.previousDeliveries() >= properties.maxDeliveries()) {
-                feedStreamConsumerPort.deadLetter(delivery);
-                log.warn("Feed event moved to dead stream entryId={} previousDeliveries={}", delivery.entryId().value(), delivery.previousDeliveries());
+                deadLetter(delivery);
                 return;
             }
-            broadcastFeedEventUseCaseHandler.handle(new BroadcastFeedEventUseCase(delivery.entryId(), delivery.event()));
-            feedStreamConsumerPort.acknowledge(delivery.entryId());
+
+            broadcast(entry);
         } catch (final RedisUnavailableException e) {
             throw e;
         } catch (final RuntimeException e) {
-            log.warn("Feed event broadcast failed, left pending entryId={} previousDeliveries={}", delivery.entryId().value(), delivery.previousDeliveries(), e);
+            log.warn("Feed event broadcast failed, left pending entryId={} previousDeliveries={}", entry.entryId().value(), delivery.previousDeliveries(), e);
         } finally {
             MDC.remove(MdcKeys.CONSUMER);
             MDC.remove(MdcKeys.EVENT_ID);
             MDC.remove(MdcKeys.AGGREGATE_ID);
         }
+    }
+
+    private void deadLetter(final FeedDelivery delivery) {
+        feedStreamConsumerPort.deadLetter(delivery);
+        log.warn("Feed event moved to dead stream entryId={} previousDeliveries={}", delivery.entry().entryId().value(), delivery.previousDeliveries());
+    }
+
+    private void broadcast(final FeedEntry entry) {
+        broadcastFeedEventUseCaseHandler.handle(new BroadcastFeedEventUseCase(entry));
+        feedStreamConsumerPort.acknowledge(entry.entryId());
     }
 
     private void sleep(final Duration duration) {

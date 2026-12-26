@@ -19,11 +19,13 @@ public class RateLimitConfiguration {
     public WebMvcConfigurer orderRateLimitConfigurer(final RateLimitPort rateLimitPort) {
         final OrderRateLimitInterceptor interceptor = new OrderRateLimitInterceptor(rateLimitPort);
         return new WebMvcConfigurer() {
+
             @Override
             public void addInterceptors(final InterceptorRegistry registry) {
                 registry.addInterceptor(interceptor)
                         .addPathPatterns(OrderRateLimitInterceptor.PATH);
             }
+
         };
     }
 }

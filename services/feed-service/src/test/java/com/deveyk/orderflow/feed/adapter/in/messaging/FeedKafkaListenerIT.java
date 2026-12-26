@@ -1,6 +1,6 @@
 package com.deveyk.orderflow.feed.adapter.in.messaging;
 
-import com.deveyk.orderflow.feed.config.FeedStreamProperties;
+import com.deveyk.orderflow.feed.config.properties.FeedStreamProperties;
 import com.deveyk.orderflow.feed.testsupport.FeedTestContainerConfiguration;
 import com.deveyk.orderflow.feed.testsupport.FeedValidTestData;
 import com.deveyk.orderflow.feed.testsupport.builder.FeedKafkaEvents;
