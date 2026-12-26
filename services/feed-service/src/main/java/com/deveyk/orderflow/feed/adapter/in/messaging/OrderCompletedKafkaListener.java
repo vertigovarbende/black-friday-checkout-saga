@@ -1,5 +1,8 @@
 package com.deveyk.orderflow.feed.adapter.in.messaging;
 
+import com.deveyk.orderflow.feed.application.feed.usecase.RecordFeedEventUseCase;
+import com.deveyk.orderflow.feed.domain.feed.model.FeedEntryId;
+import com.deveyk.orderflow.shared.application.UseCaseHandler;
 import com.deveyk.orderflow.shared.messaging.EventJsonReader;
 import com.deveyk.orderflow.shared.messaging.TopicNames;
 import com.deveyk.orderflow.shared.messaging.contract.OrderflowEvent;
@@ -15,13 +18,15 @@ class OrderCompletedKafkaListener {
     static final String CONSUMER = "feed-service.order-completed";
 
     private final EventJsonReader eventJsonReader;
-    private final FeedEventRecorder feedEventRecorder;
+    private final UseCaseHandler<FeedEntryId, RecordFeedEventUseCase> recordFeedEventUseCaseHandler;
 
     @KafkaListener(id = "order-completed", idIsGroup = false, topics = TopicNames.ORDER_COMPLETED)
     public void onMessage(final String message) {
 
         final OrderflowEvent<OrderCompletedPayload> event = eventJsonReader.read(message, OrderCompletedPayload.class);
-        feedEventRecorder.record(CONSUMER, event.metadata(), () -> FeedEventPayloadToUseCaseMapper.orderCompleted(event.metadata(), event.payload()));
+        final RecordFeedEventUseCase useCase = OrderCompletedPayloadToUseCaseMapper.toUseCase(event);
+
+        MessageMdc.run(CONSUMER, event.metadata(), () -> recordFeedEventUseCaseHandler.handle(useCase));
 
     }
 }

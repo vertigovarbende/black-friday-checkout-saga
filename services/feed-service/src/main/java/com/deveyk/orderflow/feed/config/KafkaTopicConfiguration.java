@@ -7,8 +7,6 @@ import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// DLT'yi tüketen servis açar (event-catalog.md §4). feed-service event üretmez; dinlediği dört topic'i order-service ve
-// payment-service açar.
 @Configuration(proxyBeanMethods = false)
 public class KafkaTopicConfiguration {
 

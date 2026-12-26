@@ -45,22 +45,18 @@ class FeedEventContractTest {
 
     private static Stream<Arguments> contracts() {
         return Stream.of(
-                row("order.created.v1", () -> {
-                    final OrderflowEvent<OrderCreatedPayload> e = read("order.created.v1", OrderCreatedPayload.class);
-                    return FeedEventPayloadToUseCaseMapper.orderCreated(e.metadata(), e.payload());
-                }, FeedEventType.ORDER_CREATED),
-                row("payment.captured.v1", () -> {
-                    final OrderflowEvent<PaymentCapturedPayload> e = read("payment.captured.v1", PaymentCapturedPayload.class);
-                    return FeedEventPayloadToUseCaseMapper.paymentCaptured(e.metadata(), e.payload());
-                }, FeedEventType.PAYMENT_CAPTURED),
-                row("order.completed.v1", () -> {
-                    final OrderflowEvent<OrderCompletedPayload> e = read("order.completed.v1", OrderCompletedPayload.class);
-                    return FeedEventPayloadToUseCaseMapper.orderCompleted(e.metadata(), e.payload());
-                }, FeedEventType.ORDER_COMPLETED),
-                row("order.cancelled.v1", () -> {
-                    final OrderflowEvent<OrderCancelledPayload> e = read("order.cancelled.v1", OrderCancelledPayload.class);
-                    return FeedEventPayloadToUseCaseMapper.orderCancelled(e.metadata(), e.payload());
-                }, FeedEventType.ORDER_CANCELLED));
+                row("order.created.v1",
+                        () -> OrderCreatedPayloadToUseCaseMapper.toUseCase(read("order.created.v1", OrderCreatedPayload.class)),
+                        FeedEventType.ORDER_CREATED),
+                row("payment.captured.v1",
+                        () -> PaymentCapturedPayloadToUseCaseMapper.toUseCase(read("payment.captured.v1", PaymentCapturedPayload.class)),
+                        FeedEventType.PAYMENT_CAPTURED),
+                row("order.completed.v1",
+                        () -> OrderCompletedPayloadToUseCaseMapper.toUseCase(read("order.completed.v1", OrderCompletedPayload.class)),
+                        FeedEventType.ORDER_COMPLETED),
+                row("order.cancelled.v1",
+                        () -> OrderCancelledPayloadToUseCaseMapper.toUseCase(read("order.cancelled.v1", OrderCancelledPayload.class)),
+                        FeedEventType.ORDER_CANCELLED));
     }
 
     private static <P> OrderflowEvent<P> read(final String contract, final Class<P> payloadType) {

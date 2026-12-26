@@ -43,6 +43,17 @@ orderflow:
       max-retry-backoff: 30s
     live:
       channel: orderflow:feed:live
+      retry-interval: 5s
+    # Tarayıcı başına kuyruk; art arda max-consecutive-drops olay düşürülünce bağlantı kapanır, tarayıcı
+    # Last-Event-ID ile dönüp en fazla replay-limit kaydı geri alır.
+    sse:
+      queue-capacity: 256
+      max-consecutive-drops: 64
+      heartbeat: 15s
+      timeout: 30m
+      replay-limit: 1000
+      # Last-Event-ID olmadan (ilk açılış) son kaç kayıt gönderilir; 0 kapatır.
+      initial-limit: 20
 
 logging:
   level:

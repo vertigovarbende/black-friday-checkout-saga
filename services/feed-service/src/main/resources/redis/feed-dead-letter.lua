@@ -8,10 +8,13 @@
 -- ARGV[3]  dead stream'in MAXLEN ~ sınırı
 -- ARGV[4…] dead kaydın alanları: ad, değer, ad, değer …
 --
--- XADD ile XACK aynı script'te: arada çökülürse kayıt ne kaybolur ne de dead stream'e iki kez yazılır.
+-- Önce XACK: 0 dönerse kayıt zaten onaylanmış, dead stream'e yazılmaz. Lettuce cevabı gelmemiş komutu yeniden
+-- gönderdiğinde (deney 7.6) script ikinci kez çalışsa da dead stream'de tek kayıt olur.
 --
--- Döner: dead kaydın id'si.
+-- Döner: dead kaydın id'si; kayıt zaten onaylanmışsa nil.
 
-local deadId = redis.call('XADD', KEYS[2], 'MAXLEN', '~', ARGV[3], '*', unpack(ARGV, 4))
-redis.call('XACK', KEYS[1], ARGV[1], ARGV[2])
-return deadId
+if redis.call('XACK', KEYS[1], ARGV[1], ARGV[2]) == 0 then
+    return false
+end
+
+return redis.call('XADD', KEYS[2], 'MAXLEN', '~', ARGV[3], '*', unpack(ARGV, 4))

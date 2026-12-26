@@ -3,7 +3,8 @@ package com.deveyk.orderflow.feed.adapter.in.scheduling;
 import ch.qos.logback.classic.Level;
 import com.deveyk.orderflow.feed.application.feed.handler.BroadcastFeedEventUseCaseHandler;
 import com.deveyk.orderflow.feed.application.feed.model.FeedDelivery;
-import com.deveyk.orderflow.feed.config.FeedConsumerProperties;
+import com.deveyk.orderflow.feed.application.feed.model.FeedEntry;
+import com.deveyk.orderflow.feed.config.properties.FeedConsumerProperties;
 import com.deveyk.orderflow.feed.domain.feed.model.FeedEntryId;
 import com.deveyk.orderflow.feed.domain.feed.model.FeedEvent;
 import com.deveyk.orderflow.feed.testsupport.builder.FeedEventBuilder;
@@ -47,8 +48,8 @@ class FeedStreamConsumerTest extends OrderflowUnitTest {
 
         // Then
         assertThat(processed).isEqualTo(1);
-        assertThat(broadcast.published()).containsExactly(delivery.entryId());
-        assertThat(feedStream.acknowledged()).containsExactly(delivery.entryId());
+        assertThat(broadcast.published()).containsExactly(delivery.entry().entryId());
+        assertThat(feedStream.acknowledged()).containsExactly(delivery.entry().entryId());
     }
 
     @Test
@@ -64,8 +65,8 @@ class FeedStreamConsumerTest extends OrderflowUnitTest {
 
         // Then
         assertThat(feedStream.deadLettered()).containsExactly(poison);
-        assertThat(broadcast.published()).containsExactly(healthy.entryId());
-        assertThat(feedStream.acknowledged()).containsExactly(healthy.entryId());
+        assertThat(broadcast.published()).containsExactly(healthy.entry().entryId());
+        assertThat(feedStream.acknowledged()).containsExactly(healthy.entry().entryId());
         assertThat(logTracker.findMessage(Level.WARN, "Feed event moved to dead stream entryId=2-0")).isPresent();
     }
 
@@ -82,7 +83,7 @@ class FeedStreamConsumerTest extends OrderflowUnitTest {
         consumer.pollOnce();
 
         // Then
-        assertThat(feedStream.acknowledged()).containsExactly(next.entryId());
+        assertThat(feedStream.acknowledged()).containsExactly(next.entry().entryId());
         assertThat(logTracker.findMessage(Level.WARN, "Feed event broadcast failed, left pending entryId=4-0")).isPresent();
     }
 
@@ -103,7 +104,7 @@ class FeedStreamConsumerTest extends OrderflowUnitTest {
                 .withValidValues()
                 .build();
 
-        return new FeedDelivery(new FeedEntryId(entryId), event, previousDeliveries);
+        return new FeedDelivery(new FeedEntry(new FeedEntryId(entryId), event), previousDeliveries);
     }
 
     private static FeedConsumerProperties properties() {

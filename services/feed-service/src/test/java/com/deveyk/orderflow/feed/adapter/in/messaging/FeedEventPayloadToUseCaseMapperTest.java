@@ -33,7 +33,7 @@ class FeedEventPayloadToUseCaseMapperTest {
         final OrderflowEvent<OrderCreatedPayload> event = FeedKafkaEvents.orderCreated(EVENT_ID, ORDER_ID);
 
         // When
-        final FeedEvent feedEvent = FeedEventPayloadToUseCaseMapper.orderCreated(event.metadata(), event.payload()).event();
+        final FeedEvent feedEvent = OrderCreatedPayloadToUseCaseMapper.toUseCase(event).event();
 
         // Then
         assertThat(feedEvent.getEventId()).isEqualTo(EVENT_ID);
@@ -50,7 +50,7 @@ class FeedEventPayloadToUseCaseMapperTest {
         final OrderflowEvent<OrderCancelledPayload> event = FeedKafkaEvents.orderCancelled(EVENT_ID, ORDER_ID);
 
         // When
-        final FeedEvent feedEvent = FeedEventPayloadToUseCaseMapper.orderCancelled(event.metadata(), event.payload()).event();
+        final FeedEvent feedEvent = OrderCancelledPayloadToUseCaseMapper.toUseCase(event).event();
 
         // Then
         assertThat(feedEvent.getType()).isEqualTo(FeedEventType.ORDER_CANCELLED);
@@ -64,22 +64,28 @@ class FeedEventPayloadToUseCaseMapperTest {
         final OrderflowEvent<PaymentCapturedPayload> event = FeedKafkaEvents.paymentCaptured(EVENT_ID, ORDER_ID);
 
         // When / Then
-        assertInvalid(() -> FeedEventPayloadToUseCaseMapper.paymentCaptured(event.metadata(), captured(null, new MoneyAmount("1.00", "TRY"))),
+        assertInvalid(() -> PaymentCapturedPayloadToUseCaseMapper.toUseCase(captured(event, null, new MoneyAmount("1.00", "TRY"))),
                 MessagingErrorCode.EVENT_FIELD_MISSING, "payload.orderId");
-        assertInvalid(() -> FeedEventPayloadToUseCaseMapper.paymentCaptured(event.metadata(), captured(ORDER_ID, null)),
+        assertInvalid(() -> PaymentCapturedPayloadToUseCaseMapper.toUseCase(captured(event, ORDER_ID, null)),
                 MessagingErrorCode.EVENT_FIELD_MISSING, "payload.amount");
-        assertInvalid(() -> FeedEventPayloadToUseCaseMapper.paymentCaptured(event.metadata(), captured(ORDER_ID, new MoneyAmount("abc", "TRY"))),
+        assertInvalid(() -> PaymentCapturedPayloadToUseCaseMapper.toUseCase(captured(event, ORDER_ID, new MoneyAmount("abc", "TRY"))),
                 MessagingErrorCode.INVALID_EVENT_FIELD, "payload.amount.amount");
-        assertInvalid(() -> FeedEventPayloadToUseCaseMapper.paymentCaptured(event.metadata(), captured(ORDER_ID, new MoneyAmount("1.00", "XXXX"))),
+        assertInvalid(() -> PaymentCapturedPayloadToUseCaseMapper.toUseCase(captured(event, ORDER_ID, new MoneyAmount("1.00", "XXXX"))),
                 MessagingErrorCode.INVALID_EVENT_FIELD, "payload.amount.currency");
     }
 
-    private static PaymentCapturedPayload captured(final UUID orderId, final MoneyAmount amount) {
-        return PaymentCapturedPayload.builder()
+    // Zarf aynı, payload'ın alanları değişir.
+    private static OrderflowEvent<PaymentCapturedPayload> captured(final OrderflowEvent<PaymentCapturedPayload> event,
+                                                                  final UUID orderId,
+                                                                  final MoneyAmount amount) {
+
+        final PaymentCapturedPayload payload = PaymentCapturedPayload.builder()
                 .orderId(orderId)
                 .amount(amount)
                 .capturedAt(Instant.EPOCH)
                 .build();
+
+        return new OrderflowEvent<>(event.metadata(), payload);
     }
 
     private static void assertInvalid(final ThrowingCallable mapping, final MessagingErrorCode errorCode, final String field) {

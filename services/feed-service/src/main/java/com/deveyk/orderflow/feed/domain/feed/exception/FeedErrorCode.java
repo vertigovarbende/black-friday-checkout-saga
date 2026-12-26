@@ -69,6 +69,11 @@ public enum FeedErrorCode implements ErrorCode {
             "FED_012",
             "EVENT_REQUIRED",
             "Feed event is required"
+    ),
+    ENTRY_ID_INVALID(
+            "FED_013",
+            "ENTRY_ID_INVALID",
+            "Feed entry id {0} is not a stream id (<ms>-<seq>)"
     );
 
     private final String code;

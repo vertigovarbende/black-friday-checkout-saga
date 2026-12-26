@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.feed.application.feed.handler;
 
+import com.deveyk.orderflow.feed.application.feed.model.FeedEntry;
 import com.deveyk.orderflow.feed.application.feed.port.FeedBroadcastPort;
 import com.deveyk.orderflow.feed.application.feed.usecase.BroadcastFeedEventUseCase;
 import com.deveyk.orderflow.feed.domain.feed.model.FeedEntryId;
@@ -18,9 +19,10 @@ public class BroadcastFeedEventUseCaseHandler implements UseCaseHandler<FeedEntr
     @Override
     public FeedEntryId handle(final BroadcastFeedEventUseCase useCase) {
 
-        feedBroadcastPort.publish(useCase.entryId(), useCase.event());
+        final FeedEntry entry = useCase.entry();
+        feedBroadcastPort.publish(entry);
 
-        log.debug("Feed event broadcast type={} orderId={} entryId={}", useCase.event().getType(), useCase.event().getOrderId(), useCase.entryId().value());
-        return useCase.entryId();
+        log.debug("Feed event broadcast type={} orderId={} entryId={}", entry.event().getType(), entry.event().getOrderId(), entry.entryId().value());
+        return entry.entryId();
     }
 }

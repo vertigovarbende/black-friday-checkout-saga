@@ -1,5 +1,6 @@
 package com.deveyk.orderflow.shared.testsupport.container;
 
+import org.testcontainers.containers.Container;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -7,7 +8,12 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Stream;
 
 public final class OrderflowContainers {
 
@@ -85,7 +91,70 @@ public final class OrderflowContainers {
         container.getDockerClient().unpauseContainerCmd(container.getContainerId()).exec();
     }
 
+    // Adı tutan bağlantıları kapatır, Lettuce yeniden bağlanır (deney 11.1'in otomatik hali). CLIENT KILL'in ada göre
+    // filtresi yok: id'ler CLIENT LIST'ten bulunur. Döner: kapatılan bağlantı sayısı.
+    public static int killRedisClients(final GenericContainer<?> redis, final String clientName) {
+
+        int killed = 0;
+
+        for (final String client : redisCli(redis, "CLIENT", "LIST").split("\n")) {
+            final Map<String, String> fields = clientFields(client);
+
+            if (!clientName.equals(fields.get("name"))) {
+                continue;
+            }
+
+            redisCli(redis, "CLIENT", "KILL", "ID", fields.get("id"));
+            killed++;
+        }
+
+        return killed;
+    }
+
+    // PUBSUB NUMSUB: kanalın şu anki abone sayısı. Cevap iki satır: kanal, sayı.
+    public static long redisChannelSubscribers(final GenericContainer<?> redis, final String channel) {
+
+        final String[] reply = redisCli(redis, "PUBSUB", "NUMSUB", channel).trim().split("\n");
+        return Long.parseLong(reply[reply.length - 1].trim());
+    }
+
     public static String connectUrl(final GenericContainer<?> connect) {
         return "http://" + connect.getHost() + ":" + connect.getMappedPort(CONNECT_PORT);
+    }
+
+    private static String redisCli(final GenericContainer<?> redis, final String... args) {
+
+        final String[] command = Stream.concat(Stream.of("redis-cli"), Stream.of(args)).toArray(String[]::new);
+
+        try {
+            final Container.ExecResult result = redis.execInContainer(command);
+
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("redis-cli failed: " + result.getStderr());
+            }
+
+            return result.getStdout();
+        } catch (final IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // CLIENT LIST satırı: "id=7 addr=172.18.0.1:51234 … name=feed-live …"
+    private static Map<String, String> clientFields(final String client) {
+
+        final Map<String, String> fields = new HashMap<>();
+
+        for (final String pair : client.trim().split(" ")) {
+            final int separator = pair.indexOf('=');
+
+            if (separator > 0) {
+                fields.put(pair.substring(0, separator), pair.substring(separator + 1));
+            }
+        }
+
+        return fields;
     }
 }

@@ -1,17 +1,13 @@
 package com.deveyk.orderflow.shared.redis;
 
 import com.deveyk.orderflow.shared.redis.exception.RedisUnavailableException;
+import io.lettuce.core.RedisException;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 
 import java.util.function.Supplier;
 
-// Servislerin adapter.out.redis'teki adapter'larının Redis'e gittiği tek kapı (09 §2, §4).
-// call: fail-open kullanımlar (rate limit); Redis yoksa yedek çalışır.
-// callOrThrow: fail-closed kullanımlar (stok kapısı, kilit); Redis yoksa RedisUnavailableException.
-// "Redis yok" = devre açık ya da çağrı erişilebilirlik hatası aldı (RedisFailures). Redis'in cevap verdiği hatalar
-// olduğu gibi fırlar. Timeout alan bir yazma Redis'te sonradan çalışmış olabilir (deney 8.2): kullanım bunu bilerek seçer.
 @Slf4j
 public class RedisGuard {
 
@@ -34,9 +30,9 @@ public class RedisGuard {
             final T result = redisCall.get();
             circuitBreaker.onSuccess();
             return result;
-        } catch (final DataAccessException e) {
+        } catch (final DataAccessException | RedisException e) {
             if (!RedisFailures.isUnavailable(e)) {
-                circuitBreaker.onSuccess();   // Redis cevap verdi: ayakta
+                circuitBreaker.onSuccess();
                 throw e;
             }
             circuitBreaker.onFailure();
@@ -55,7 +51,7 @@ public class RedisGuard {
             final T result = redisCall.get();
             circuitBreaker.onSuccess();
             return result;
-        } catch (final DataAccessException e) {
+        } catch (final DataAccessException | RedisException e) {
             if (!RedisFailures.isUnavailable(e)) {
                 circuitBreaker.onSuccess();
                 throw e;

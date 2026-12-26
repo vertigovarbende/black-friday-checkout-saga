@@ -6,6 +6,8 @@ import com.deveyk.orderflow.shared.redis.exception.RedisUnavailableException;
 import com.deveyk.orderflow.shared.redis.testsupport.MutableClock;
 import io.lettuce.core.RedisBusyException;
 import io.lettuce.core.RedisCommandExecutionException;
+import io.lettuce.core.RedisCommandTimeoutException;
+import io.lettuce.core.RedisConnectionException;
 import io.lettuce.core.RedisException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.DisplayName;
@@ -13,7 +15,6 @@ import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.dao.DataAccessException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.RedisSystemException;
@@ -39,7 +40,7 @@ class RedisGuardTest {
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     private final RedisGuard redisGuard = new RedisGuard(circuitBreaker, meterRegistry);
 
-    static Stream<Named<DataAccessException>> unavailableFailures() {
+    static Stream<Named<RuntimeException>> unavailableFailures() {
         return Stream.of(
                 Named.of("komut timeout'u (deney 8.2)", new QueryTimeoutException("Redis command timed out")),
                 Named.of("bağlantı kurulamadı", new RedisConnectionFailureException("Unable to connect to Redis")),
@@ -48,7 +49,10 @@ class RedisGuardTest {
                 Named.of("uzun script, BUSY (deney 7.5)", new RedisSystemException("Error in execution",
                         new RedisBusyException("BUSY Redis is busy running a script."))),
                 Named.of("dolu bellek, OOM (09 §10)", new RedisSystemException("Error in execution",
-                        new RedisCommandExecutionException("OOM command not allowed when used memory > 'maxmemory'.")))
+                        new RedisCommandExecutionException("OOM command not allowed when used memory > 'maxmemory'."))),
+                Named.of("Lettuce'un kendi API'si: komut timeout'u", new RedisCommandTimeoutException("Command timed out after 200 millisecond(s)")),
+                Named.of("Lettuce'un kendi API'si: bağlantı kurulamadı", new RedisConnectionException("Unable to connect to localhost:6379")),
+                Named.of("Lettuce'un kendi API'si: kopukken reddedildi", new RedisException("Currently not connected. Commands are rejected."))
         );
     }
 
@@ -66,7 +70,7 @@ class RedisGuardTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("unavailableFailures")
     @DisplayName("Erişilebilirlik hatasında yedek çalışır; eşik kadar hata devreyi açar")
-    void givenUnavailableFailure_whenCallThresholdTimes_thenFallbackAndCircuitOpen(final DataAccessException failure) {
+    void givenUnavailableFailure_whenCallThresholdTimes_thenFallbackAndCircuitOpen(final RuntimeException failure) {
         // When
         final List<String> results = IntStream.range(0, FAILURE_THRESHOLD)
                 .mapToObj(i -> redisGuard.call(USE, failingWith(failure), () -> "fallback"))
@@ -89,6 +93,21 @@ class RedisGuardTest {
         for (int i = 0; i < FAILURE_THRESHOLD; i++) {
             assertThatThrownBy(() -> redisGuard.call(USE, failingWith(scriptError), () -> "fallback"))
                     .isSameAs(scriptError);
+        }
+        assertThat(circuitBreaker.state()).isEqualTo(State.CLOSED);
+        assertThat(fallbackCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("Lettuce'un kendi API'sinde Redis'in cevap verdiği hata (NOGROUP) yukarı fırlar, devreyi saymaz")
+    void givenLettuceCommandError_whenCall_thenThrownAndNotCounted() {
+        // Given
+        final RedisCommandExecutionException noGroup = new RedisCommandExecutionException("NOGROUP No such key 'orderflow:feed:events' or consumer group 'feed'");
+
+        // When / Then
+        for (int i = 0; i < FAILURE_THRESHOLD; i++) {
+            assertThatThrownBy(() -> redisGuard.call(USE, failingWith(noGroup), () -> "fallback"))
+                    .isSameAs(noGroup);
         }
         assertThat(circuitBreaker.state()).isEqualTo(State.CLOSED);
         assertThat(fallbackCount()).isZero();
@@ -129,6 +148,18 @@ class RedisGuardTest {
     }
 
     @Test
+    @DisplayName("callOrThrow: Lettuce'un kendi timeout'u da RedisUnavailableException olur (feed-service'in XADD IDMP'si)")
+    void givenLettuceTimeout_whenCallOrThrow_thenRedisUnavailableWithCause() {
+        // Given
+        final RedisCommandTimeoutException timeout = new RedisCommandTimeoutException("Command timed out after 200 millisecond(s)");
+
+        // When / Then
+        assertThatThrownBy(() -> redisGuard.callOrThrow("feed-stream", failingWith(timeout)))
+                .isInstanceOfSatisfying(RedisUnavailableException.class, e -> assertThat(e.getCause()).isSameAs(timeout));
+        assertThat(meterRegistry.counter(RedisGuard.FALLBACK_COUNTER, "use", "feed-stream").count()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("callOrThrow: devre açıkken Redis çağrısı yapılmadan RedisUnavailableException")
     void givenOpenCircuit_whenCallOrThrow_thenRedisUnavailableWithoutCall() {
         // Given
@@ -151,13 +182,13 @@ class RedisGuardTest {
         assertThat(result).isEqualTo(9L);
     }
 
-    private void failTimes(final int times, final DataAccessException failure) {
+    private void failTimes(final int times, final RuntimeException failure) {
         for (int i = 0; i < times; i++) {
             redisGuard.call(USE, failingWith(failure), () -> "fallback");
         }
     }
 
-    private static <T> Supplier<T> failingWith(final DataAccessException failure) {
+    private static <T> Supplier<T> failingWith(final RuntimeException failure) {
         return () -> {
             throw failure;
         };
