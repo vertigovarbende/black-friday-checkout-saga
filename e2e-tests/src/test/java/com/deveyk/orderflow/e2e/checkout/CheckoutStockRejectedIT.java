@@ -1,6 +1,9 @@
 package com.deveyk.orderflow.e2e.checkout;
 
 import com.deveyk.orderflow.e2e.OrderflowEndToEndTest;
+import com.deveyk.orderflow.e2e.support.E2eContract.CancellationReason;
+import com.deveyk.orderflow.e2e.support.E2eContract.NotificationType;
+import com.deveyk.orderflow.e2e.support.E2eContract.OrderStatus;
 import com.deveyk.orderflow.e2e.support.E2eTestData;
 import com.deveyk.orderflow.e2e.support.response.NotificationResponse;
 import com.deveyk.orderflow.e2e.support.response.OrderResponse;
@@ -29,19 +32,14 @@ class CheckoutStockRejectedIT extends OrderflowEndToEndTest {
 
         // Then
         final OrderResponse order = awaitFinalOrder(customerId, orderId);
-        assertThat(order.status()).isEqualTo("CANCELLED");
-        assertThat(order.cancellationReason()).isEqualTo("INSUFFICIENT_STOCK");
+        assertThat(order.status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.cancellationReason()).isEqualTo(CancellationReason.INSUFFICIENT_STOCK);
 
         // Ret T2'de: hiçbir ürüne dokunulmaz, ödeme adımına gelinmez.
-        final ProductResponse productAfter = API.getProduct(productId);
-        assertThat(productAfter.onHand()).isEqualTo(productBefore.onHand());
-        assertThat(productAfter.reserved()).isEqualTo(productBefore.reserved());
+        assertStockUnchanged(productBefore);
+        assertWalletUnchanged(walletBefore);
 
-        final WalletResponse walletAfter = API.getWallet(customerId);
-        assertThat(walletAfter.balance().value()).isEqualByComparingTo(walletBefore.balance().value());
-        assertThat(walletAfter.held().value()).isEqualByComparingTo(walletBefore.held().value());
-
-        final NotificationResponse notification = awaitNotification(customerId, orderId, "ORDER_CANCELLED");
-        assertThat(notification.cancellationReason()).isEqualTo("INSUFFICIENT_STOCK");
+        final NotificationResponse notification = awaitNotification(customerId, orderId, NotificationType.ORDER_CANCELLED);
+        assertThat(notification.cancellationReason()).isEqualTo(CancellationReason.INSUFFICIENT_STOCK);
     }
 }

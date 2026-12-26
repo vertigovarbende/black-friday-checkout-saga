@@ -1,6 +1,10 @@
 package com.deveyk.orderflow.e2e.checkout;
 
 import com.deveyk.orderflow.e2e.OrderflowEndToEndTest;
+import com.deveyk.orderflow.e2e.support.E2eContract.CancellationReason;
+import com.deveyk.orderflow.e2e.support.E2eContract.NotificationType;
+import com.deveyk.orderflow.e2e.support.E2eContract.OrderStatus;
+import com.deveyk.orderflow.e2e.support.E2eContract.SagaStep;
 import com.deveyk.orderflow.e2e.support.E2eTestData;
 import com.deveyk.orderflow.e2e.support.response.CheckoutSagaResponse;
 import com.deveyk.orderflow.e2e.support.response.NotificationResponse;
@@ -25,15 +29,14 @@ class CheckoutCancelBeforeCaptureIT extends OrderflowEndToEndTest {
         // Given
         final UUID customerId = E2eTestData.Customer.ID;
         final UUID productId = E2eTestData.UsbCable.ID;
-        final ProductResponse productBefore = API.getProduct(productId);
+        final ProductResponse productBefore = getProductWithStock(productId);
         final WalletResponse walletBefore = API.getWallet(customerId);
-        assertThat(productBefore.available()).as("seed stock is used up; reset the volumes with down -v").isPositive();
 
         CONNECT.pause(E2eTestData.Connectors.PAYMENT_OUTBOX);
         final UUID orderId;
         try {
             orderId = API.placeOrder(customerId, correlationId("cancel-before-capture"), productId, 1);
-            awaitSaga(orderId, "at PAYMENT_AUTHORIZE", saga -> saga.isAt("PAYMENT_AUTHORIZE"));
+            awaitSaga(orderId, "at PAYMENT_AUTHORIZE", saga -> saga.isAt(SagaStep.PAYMENT_AUTHORIZE));
 
             // When
             assertThat(API.requestCancellation(customerId, orderId)).isEqualTo(HttpStatus.ACCEPTED);
@@ -47,18 +50,13 @@ class CheckoutCancelBeforeCaptureIT extends OrderflowEndToEndTest {
         // Then
         // Geç gelen payment.authorized telafiyi başlatır: C3 (void), C2 (stok), C1 (sipariş).
         final OrderResponse order = awaitFinalOrder(customerId, orderId);
-        assertThat(order.status()).isEqualTo("CANCELLED");
-        assertThat(order.cancellationReason()).isEqualTo("CUSTOMER_REQUESTED");
+        assertThat(order.status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.cancellationReason()).isEqualTo(CancellationReason.CUSTOMER_REQUESTED);
 
-        final ProductResponse productAfter = API.getProduct(productId);
-        assertThat(productAfter.onHand()).isEqualTo(productBefore.onHand());
-        assertThat(productAfter.reserved()).isEqualTo(productBefore.reserved());
+        assertStockUnchanged(productBefore);
+        assertWalletUnchanged(walletBefore);
 
-        final WalletResponse walletAfter = API.getWallet(customerId);
-        assertThat(walletAfter.balance().value()).isEqualByComparingTo(walletBefore.balance().value());
-        assertThat(walletAfter.held().value()).isEqualByComparingTo(walletBefore.held().value());
-
-        final NotificationResponse notification = awaitNotification(customerId, orderId, "ORDER_CANCELLED");
-        assertThat(notification.cancellationReason()).isEqualTo("CUSTOMER_REQUESTED");
+        final NotificationResponse notification = awaitNotification(customerId, orderId, NotificationType.ORDER_CANCELLED);
+        assertThat(notification.cancellationReason()).isEqualTo(CancellationReason.CUSTOMER_REQUESTED);
     }
 }

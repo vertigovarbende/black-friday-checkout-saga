@@ -20,6 +20,18 @@ public final class E2eTestData {
         }
     }
 
+    // Her çağrıda yeni müşteri: rate limit kovası dolu başlar. Cüzdanı yok: ödeme WALLET_NOT_FOUND ile reddedilir,
+    // sipariş iptal edilir, stok bırakılır.
+    public static final class NewCustomer {
+
+        private NewCustomer() {
+        }
+
+        public static UUID next() {
+            return UUID.randomUUID();
+        }
+    }
+
     // Cüzdanında 100 TRY var: Headphones'u alamaz.
     public static final class LowBalanceCustomer {
 
@@ -35,6 +47,15 @@ public final class E2eTestData {
         public static final BigDecimal UNIT_PRICE = new BigDecimal("249.90");
 
         private Headphones() {
+        }
+    }
+
+    // Flash sale testinin ürünü; başka test kullanmaz (satış sürerken siparişleri kapıya takılırdı).
+    public static final class Keyboard {
+
+        public static final UUID ID = UUID.fromString("0198a1b2-0000-7000-8000-000000001003");
+
+        private Keyboard() {
         }
     }
 
@@ -54,6 +75,15 @@ public final class E2eTestData {
         public static final UUID ID = UUID.fromString("0198a1b2-0000-7000-8000-000000001005");
 
         private GameConsole() {
+        }
+    }
+
+    // Seed'de yok: sipariş ORD_023 ile reddedilir, hiçbir şey oluşmaz (rate limit testi).
+    public static final class UnknownProduct {
+
+        public static final UUID ID = UUID.fromString("0198a1b2-0000-7000-8000-000000009999");
+
+        private UnknownProduct() {
         }
     }
 
