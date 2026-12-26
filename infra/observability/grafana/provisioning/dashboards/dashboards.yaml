@@ -1,0 +1,12 @@
+# Dashboard'lar dosyayla kurulur (infra/observability/grafana/dashboards); arayüzde değiştirilebilir ama kaydedilmez,
+# kalıcı değişiklik JSON dosyasında yapılır.
+apiVersion: 1
+
+providers:
+  - name: orderflow
+    folder: orderflow
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
