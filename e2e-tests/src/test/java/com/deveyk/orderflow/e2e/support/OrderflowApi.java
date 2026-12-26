@@ -2,7 +2,9 @@ package com.deveyk.orderflow.e2e.support;
 
 import com.deveyk.orderflow.e2e.support.request.OrderLineRequest;
 import com.deveyk.orderflow.e2e.support.request.PlaceOrderRequest;
+import com.deveyk.orderflow.e2e.support.request.StartFlashSaleRequest;
 import com.deveyk.orderflow.e2e.support.response.CheckoutSagaResponse;
+import com.deveyk.orderflow.e2e.support.response.ErrorResponse;
 import com.deveyk.orderflow.e2e.support.response.NotificationResponse;
 import com.deveyk.orderflow.e2e.support.response.OrderResponse;
 import com.deveyk.orderflow.e2e.support.response.PlaceOrderResponse;
@@ -11,16 +13,17 @@ import com.deveyk.orderflow.e2e.support.response.WalletResponse;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,25 +42,29 @@ public final class OrderflowApi {
     private final RestClient paymentService;
     private final RestClient orchestratorService;
     private final RestClient notificationService;
+    private final String feedServiceUrl;
     private final Map<String, RestClient> services = new LinkedHashMap<>();
 
     public OrderflowApi(final String orderServiceUrl,
                         final String productServiceUrl,
                         final String paymentServiceUrl,
                         final String orchestratorServiceUrl,
-                        final String notificationServiceUrl) {
+                        final String notificationServiceUrl,
+                        final String feedServiceUrl) {
 
         this.orderService = RestClient.create(orderServiceUrl);
         this.productService = RestClient.create(productServiceUrl);
         this.paymentService = RestClient.create(paymentServiceUrl);
         this.orchestratorService = RestClient.create(orchestratorServiceUrl);
         this.notificationService = RestClient.create(notificationServiceUrl);
+        this.feedServiceUrl = feedServiceUrl;
 
         services.put("order-service", orderService);
         services.put("product-service", productService);
         services.put("payment-service", paymentService);
         services.put("orchestrator-service", orchestratorService);
         services.put("notification-service", notificationService);
+        services.put("feed-service", RestClient.create(feedServiceUrl));
     }
 
     // Servisler yeni açıldıysa readiness'leri gelene kadar bekler; gelmezse hazır olmayanların hepsini yazar.
@@ -74,17 +81,31 @@ public final class OrderflowApi {
     }
 
     public UUID placeOrder(final UUID customerId, final String correlationId, final UUID productId, final int quantity) {
-        final ResponseEntity<PlaceOrderResponse> response = orderService.post()
+        final PlaceOrderOutcome outcome = tryPlaceOrder(customerId, correlationId, productId, quantity);
+
+        assertThat(outcome.status()).as("order is accepted: %s", outcome).isEqualTo(HttpStatus.ACCEPTED.value());
+        return outcome.orderId();
+    }
+
+    // Ret de sonuç: 422 (kural), 429 (rate limit), 503 (Redis yok, kapılı ürün) testte doğrulanır.
+    public PlaceOrderOutcome tryPlaceOrder(final UUID customerId, final String correlationId, final UUID productId, final int quantity) {
+        return orderService.post()
                 .uri("/api/v1/orders")
                 .header(E2eHeaders.USER_ID, customerId.toString())
                 .header(E2eHeaders.CORRELATION_ID, correlationId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(new PlaceOrderRequest(List.of(new OrderLineRequest(productId, quantity))))
-                .retrieve()
-                .toEntity(PlaceOrderResponse.class);
+                .exchange((request, response) -> {
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-        return response.getBody().orderId();
+                    final int status = response.getStatusCode().value();
+                    final String retryAfter = response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER);
+
+                    if (response.getStatusCode().is2xxSuccessful()) {
+                        return new PlaceOrderOutcome(customerId, status, response.bodyTo(PlaceOrderResponse.class).orderId(), null, retryAfter);
+                    }
+
+                    return new PlaceOrderOutcome(customerId, status, null, response.bodyTo(ErrorResponse.class).code(), retryAfter);
+                });
     }
 
     public OrderResponse getOrder(final UUID customerId, final UUID orderId) {
@@ -114,6 +135,16 @@ public final class OrderflowApi {
                 .filter(product -> product.productId().equals(productId))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("product %s is not in product-service's seed".formatted(productId)));
+    }
+
+    // Satış şimdi başlar; order-service'e product.changed ile asenkron ulaşır.
+    public ProductResponse startFlashSale(final UUID productId, final int quantity, final Instant endsAt) {
+        return productService.put()
+                .uri("/api/v1/products/{productId}/flash-sale", productId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new StartFlashSaleRequest(quantity, endsAt))
+                .retrieve()
+                .body(ProductResponse.class);
     }
 
     public WalletResponse getWallet(final UUID customerId) {
@@ -147,6 +178,14 @@ public final class OrderflowApi {
         return notifications.stream()
                 .filter(notification -> notification.orderId().equals(orderId) && notification.type().equals(type))
                 .findFirst();
+    }
+
+    public FeedEventStream openFeed() {
+        return FeedEventStream.open(feedServiceUrl, null);
+    }
+
+    public FeedEventStream openFeed(final String lastEventId) {
+        return FeedEventStream.open(feedServiceUrl, lastEventId);
     }
 
     private List<String> notReadyServices() {
