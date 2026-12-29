@@ -9,14 +9,13 @@ trap 'echo "timeline aborted: line $LINENO: $BASH_COMMAND" >&2; exit 2' ERR
 PG_CONTAINER="${PG_CONTAINER:-orderflow-postgres-primary-1}"
 here="$(cd "$(dirname "$0")" && pwd)"
 order_id="${1:?usage: timeline.sh <orderId>}"
-# Postgres'in POSIX saat dilimi işareti ters: +03:00 → UTC-03:00.
+
 tz="$(date '+%:z')"
 case "$tz" in
     -*) pgtz="UTC+${tz#-}" ;;
     *) pgtz="UTC-${tz#+}" ;;
 esac
 
-# query <servis> <sql dosyası>: satırlar "|" ile ayrılmış; saat yerel saat diliminde.
 query() {
     docker exec -i -e PGTZ="$pgtz" "$PG_CONTAINER" psql -U postgres -d "${1//-/_}" -q -At -F '|' \
         -v ON_ERROR_STOP=1 -v order_id="$order_id" -v service="$1" < "$here/$2"

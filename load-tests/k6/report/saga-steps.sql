@@ -14,10 +14,10 @@ WITH runs AS (
     WINDOW w AS (PARTITION BY st.saga_id ORDER BY st.seq)
 )
 SELECT step,
-       count(*)                                                                                       AS runs,
+       count(*) AS runs,
        round(percentile_cont(0.50) WITHIN GROUP (ORDER BY extract(epoch FROM next_at - occurred_at))::numeric, 2) AS p50_s,
        round(percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM next_at - occurred_at))::numeric, 2) AS p95_s,
-       round(max(extract(epoch FROM next_at - occurred_at))::numeric, 2)                           AS max_s
+       round(max(extract(epoch FROM next_at - occurred_at))::numeric, 2) AS max_s
 FROM runs
 WHERE status = 'STARTED'
   AND next_step = step

@@ -1,8 +1,8 @@
 import http from 'k6/http';
-import { check, sleep } from 'k6';
-import exec from 'k6/execution';
+import { check } from 'k6';
 import { Counter } from 'k6/metrics';
 import { CUSTOMERS, customerId, randomInt, randomProducts } from './lib/load-data.js';
+import { awaitReady } from './lib/readiness.js';
 
 // Black Friday (10 §2): ısınma → sıçrama → sürdürme → soğuma. Arrival-rate executor hızı cevap süresinden bağımsız
 // tutar: yavaşlayan uygulama daha az istekle kendini saklayamaz, gecikme ve dropped_iterations olduğu gibi görünür.
@@ -28,33 +28,21 @@ export const options = {
             ],
         },
     },
-    // Eşikler sadece siparişlerde: setup()'ın hazırlık beklemesi sayılmaz.
+
     thresholds: {
         [`http_req_duration{name:${ORDERS}}`]: ['p(95)<500'],
         [`http_req_failed{name:${ORDERS}}`]: ['rate<0.01'],
     },
     summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
-    setupTimeout: `${READY_TIMEOUT_S + 30}s`,   // varsayılan 60 sn, hazırlık beklemesinden kısa
+    setupTimeout: `${READY_TIMEOUT_S + 30}s`,
 };
 
-// Sipariş komut olarak kabul edilir: 202 başarı, gerisi http_req_failed'a sayılır.
 http.setResponseCallback(http.expectedStatuses(202));
 
 const rateLimited = new Counter('orderflow_rate_limited');
 
-// Yük başlamadan order-service hazır olmalı: `up -d` servisleri yeniden oluşturduysa JVM'ler açılıyor olabilir.
 export function setup() {
-    for (let waited = 0; waited < READY_TIMEOUT_S; waited += 2) {
-        const res = http.get(`${BASE_URL}/actuator/health/readiness`, {
-            responseCallback: http.expectedStatuses(200),
-            tags: { name: 'readiness' },
-        });
-        if (res.status === 200) {
-            return;
-        }
-        sleep(2);
-    }
-    exec.test.abort(`order-service not ready after ${READY_TIMEOUT_S}s (${BASE_URL})`);
+    awaitReady(BASE_URL, READY_TIMEOUT_S);
 }
 
 export default function () {
