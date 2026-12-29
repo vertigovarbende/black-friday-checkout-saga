@@ -8,3 +8,7 @@ SELECT ('0198a1b2-0000-7000-8000-' || lpad((2000 + n)::text, 12, '0'))::uuid,
        'TRY', 1, 0, now(), now()
 FROM generate_series(1, 10) AS n
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO product_snapshots (id, name, unit_price, currency, product_version, version, created_at, updated_at)
+VALUES ('0198a1b2-0000-7000-8000-000000003001', 'Flash Product 1', 99.9000, 'TRY', 1, 0, now(), now())
+ON CONFLICT (id) DO NOTHING;
