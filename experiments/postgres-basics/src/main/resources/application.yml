@@ -1,0 +1,30 @@
+server:
+  port: ${PORT:8300}
+
+spring:
+  application:
+    name: postgres-basics
+  datasource:
+    # compose'daki primary; tablolar postgres veritabanının exp şemasında, servislerin veritabanlarına dokunulmaz.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: postgres
+    password: ${POSTGRES_PASSWORD:postgres}
+    hikari:
+      # Servislerdeki gibi 10 (deney 13.4 için ezilir); connection-timeout ms, Hikari'nin varsayılanı 30 sn.
+      maximum-pool-size: ${POOL_SIZE:10}
+      connection-timeout: ${POOL_TIMEOUT_MS:30000}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        default_schema: exp
+  flyway:
+    schemas: exp
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
